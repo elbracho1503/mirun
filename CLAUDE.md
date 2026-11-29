@@ -28,6 +28,7 @@ Publicada en GitHub Pages: https://elbracho1503.github.io/mirun/
 | `css/app.css` | Todos los estilos |
 | `js/app.js` | Toda la lógica (secciones con marcadores `// ---------- NOMBRE`) |
 | `index.html` | Solo redirige a `mirun.html` |
+| `AGENTS.md` | Instrucciones para otros asistentes (Codex): remite a este archivo, reglas clave y formato del PAQUETE PARA EL AUDITOR |
 | `sw.js` | Service Worker (modo sin internet). `CACHE_NAME` = versión de caché. Las imágenes de la mascota NO están en `FILES_TO_CACHE`: la app manda el mensaje `mascota` (`syncCharacterCache`) y se guardan solo las del compañero elegido |
 | `manifest.json` | Instalación como app (íconos en `img/iconos/`: 192, 512 y 1024 "any", `icon-512-maskable.png` e `icon-1024-maskable.png` (imagen al 80 % para el círculo de Android; los de 1024 no van al caché del Service Worker), 180 para iPhone) |
 | `lib/leaflet.*` | Librería de mapas, copia local. No editar |

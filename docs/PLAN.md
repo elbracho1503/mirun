@@ -15,6 +15,30 @@ Estado: ⬜ pendiente · 🟨 en curso · ✅ hecho.
 | 3c | Mascota MIRUN Monster: Inicio (con mensaje según el día), aviso de logro, GPS, menú "+", formularios, historial vacío, IMC | ✅ 2026-11-02 |
 | P | Publicado en GitHub Pages (v5, caché v11). Carpeta ordenada (`css/`, `js/`, `img/`) y conectada a Git | ✅ 2026-11-02 |
 
+## PRÓXIMAS tareas (en este orden; definido por el usuario 2026-11-28)
+Estado de partida: `main` limpio y publicado con caché v46 (voz elegida y zona de ritmo ya hechas).
+Cada tarea va en su propia rama `prueba/...`, un commit por parte, sin merge ni push hasta que el usuario apruebe
+(ver `AGENTS.md` y `CLAUDE.md`).
+
+1. **Corredor fantasma** (mediano; es el pendiente 24 de la tabla de abajo). Descripción del usuario:
+   "Corredor fantasma: correr contra una carrera propia anterior; punto fantasma en el mapa y aviso por voz de la
+   diferencia (ej. 'vas 20 m adelante'). Solo usa datos del propio teléfono."
+   Notas para hacerlo: la carrera anterior se elige de las propias carreras con GPS (`history`, ruta con `routeOf`);
+   el punto fantasma va en el mapa del GPS (`// ---------- MAPA CON CALLES` / `ROUTE DRAWING`); la voz usa `say()`
+   (respeta la voz elegida en Perfil). Nada sale del teléfono. Pensar cómo convive con la zona de ritmo y los
+   intervalos (hoy la zona se apaga en intervalos) y proponerlo al usuario antes de programar.
+2. **Desafío por código** (mediano; pendiente 25). Descripción del usuario:
+   "Desafío por código: al terminar una carrera, generar un código con distancia, tiempo y nombre (NUNCA la ruta GPS
+   ni la ubicación); un amigo lo ingresa, corre la misma distancia y la app compara. Desafío de confianza, sin
+   servidor."
+   Notas: el código no debe llevar coordenadas, ruta, fecha exacta ni ningún otro dato personal además del nombre
+   que la persona acepte compartir. Sin servidor ni scripts externos (CSP).
+3. **Animaciones de la mascota**: **reservada para Claude Code.** Otro asistente no debe empezarla ni tocar la
+   sección `// ---------- MASCOTA`, su CSS (`MASCOTA (Brío`, `MASCOTA: movimiento`) ni `img/mascota/` y las
+   carpetas de los otros personajes.
+
+Futuro (después de la app nativa + servidor y cuentas, no ahora): carrera en vivo con amigos (ver F7 abajo).
+
 ## Próximas etapas (en este orden, aprobado por el usuario 2026-11-02)
 | # | Etapa | Estado |
 |---|---|---|
