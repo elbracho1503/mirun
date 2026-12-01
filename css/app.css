@@ -922,3 +922,5 @@
     text-align:center;word-break:break-all;user-select:all;-webkit-user-select:all;}
   .histGhostBtns{display:flex;justify-content:flex-end;gap:16px;flex-wrap:wrap;}
   .histGhostBtns .ghostRunBtn{margin:8px 0 0;}
+  #chalPreview{margin-top:12px;padding:14px;border-radius:16px;background:var(--track2);border:1px solid var(--good);text-align:center;}
+  #chalPreview b{display:block;font-size:18px;} #chalPreview small{display:block;color:var(--sub);margin-top:4px;font-size:14px;}
