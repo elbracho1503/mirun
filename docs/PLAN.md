@@ -27,7 +27,7 @@ Cada tarea va en su propia rama `prueba/...`, un commit por parte, sin merge ni 
    el punto fantasma va en el mapa del GPS (`// ---------- MAPA CON CALLES` / `ROUTE DRAWING`); la voz usa `say()`
    (respeta la voz elegida en Perfil). Nada sale del teléfono. Pensar cómo convive con la zona de ritmo y los
    intervalos (hoy la zona se apaga en intervalos) y proponerlo al usuario antes de programar.
-2. **Desafío por código** (mediano; pendiente 25). Descripción del usuario:
+2. ✅ 2026-12-01 (rama `prueba/desafio`, sin merge todavía). **Desafío por código** (mediano; pendiente 25). Descripción del usuario:
    "Desafío por código: al terminar una carrera, generar un código con distancia, tiempo y nombre (NUNCA la ruta GPS
    ni la ubicación); un amigo lo ingresa, corre la misma distancia y la app compara. Desafío de confianza, sin
    servidor."
@@ -72,7 +72,7 @@ Futuro (después de la app nativa + servidor y cuentas, no ahora): carrera en vi
 | 23 | Mis rutinas: crear/editar/borrar rutinas de fuerza (menú "+"), sesión con series, cuenta regresiva y pausa (retoma si se cierra la app), guardar como actividad "Flexiones, abdominales, burpees" con el detalle (visible en Historial, no editable) y rutinas en la copia | ✅ 2026-11-18 (rama `prueba/rutinas`, merge a main) |
 | 23b | Pendiente pequeño: si queda una rutina sin terminar y se cierra la caja del GPS, mostrar un aviso de la rutina en Inicio | ⬜ |
 | 24 | (mediano) Corredor fantasma: correr contra una carrera propia anterior; punto fantasma en el mapa y aviso por voz de la diferencia (ej. "vas 20 m adelante"). Solo usa datos del propio teléfono | ✅ 2026-11-30 (rama `prueba/fantasma`): lista del mismo tipo con "Mejor N km", por km con los splits, voz cada 500 m y al pasarlo, punto gris en el mapa, sigue si se cierra la app, resultado en resumen, Historial y copia |
-| 25 | (mediano) Desafío por código: al terminar una carrera, generar un código con distancia, tiempo y nombre (NUNCA la ruta GPS ni la ubicación); un amigo lo ingresa, corre la misma distancia y la app compara. Desafío de confianza, sin servidor | ⬜ |
+| 25 | (mediano) Desafío por código: al terminar una carrera, generar un código con distancia, tiempo y nombre (NUNCA la ruta GPS ni la ubicación); un amigo lo ingresa, corre la misma distancia y la app compara. Desafío de confianza, sin servidor | ✅ 2026-12-01 (rama `prueba/desafio`): código con comprobación, nombre editable, Compartir/Copiar, pegar el mensaje completo, recibidos (10), reto como fantasma a ritmo parejo, resultado en resumen, Historial y copia |
 | 26 | Mis rutinas en modo guiado (un ejercicio a la vez, "Serie lista", descanso que pone la persona, por ejercicio o circuito, ¿Guardar esta sesión?) | ✅ 2026-11-24 (rama `prueba/rutinas2`) |
 | 27 | Planeador de la semana: rutina por día en "Mi semana" y "Hoy toca" en Inicio con minutos promedio y Empezar | ✅ 2026-11-24 (rama `prueba/rutinas2`) |
 
