@@ -3087,12 +3087,22 @@
         <button class="linkBtn rtDel" data-chal-del="${i}">Borrar</button></div>`; }).join('')
       : '<div class="hint">Todavía no has recibido desafíos. Cuando pegues un código, queda aquí.</div>';
   }
+  function chalNote2(t, ok){ const m = document.getElementById('chalInMsg'); m.textContent = t; m.style.color = ok ? 'var(--good)' : 'var(--amber)'; }
   function chalAccept(p){ // queda elegido en la pantalla del GPS como un fantasma a ritmo parejo (sin mapa)
+    if(running){ chalNote2('Termina primero la actividad que está en curso; después podrás aceptar este reto.'); return; }
     ghostChoose({date: 'desafio', type: p.type, dist: p.m / 1000, seconds: p.s, splits: [], chal: p.name});
   }
-  document.getElementById('btnChalRead').addEventListener('click', ()=>{
-    const msg = document.getElementById('chalInMsg');
-    const p = chalParse(document.getElementById('chalIn').value);
+  // lleva la vista al reto "Nuevo" de la lista y lo hace parpadear (para que siempre se note la respuesta)
+  function chalShowNew(){
+    const c = document.querySelector('#chalList .chalNew'); if(!c) return;
+    try{ c.scrollIntoView({block: 'center', behavior: 'smooth'}); }catch(e){}
+    c.classList.remove('flash'); void c.offsetWidth; c.classList.add('flash');
+  }
+  // "Ver desafío" SIEMPRE responde: sin texto pide pegarlo; con error dice cuál; si ya se leyó, lleva a ese reto
+  function chalRead(){
+    const msg = document.getElementById('chalInMsg'), txt = document.getElementById('chalIn').value;
+    if(!txt.trim()){ chalNote2('Pega primero el código o el mensaje.'); document.getElementById('chalIn').focus(); return; }
+    const p = chalParse(txt);
     if(p.error){
       msg.textContent = {formato: 'No encontré un código de MiRun. Revisa que esté completo.',
         suma: 'Ese código no cuadra: tiene un número o una letra cambiada. Pide que te lo manden otra vez.',
@@ -3101,8 +3111,14 @@
     }
     chalList = [{code: p.code, at: new Date().toISOString()}].concat(chalList.filter(x=>x.code !== p.code)).slice(0, 10);
     LS.set('mirun_challenges', chalList);
-    msg.textContent = ''; chalNew = p.code; renderChalScreen();
-  });
+    chalNew = p.code; renderChalScreen();
+    chalNote2('Listo: el reto de ' + p.name + ' quedó arriba en Desafíos recibidos, marcado "Nuevo". Toca Aceptar para correrlo.', true);
+    chalShowNew();
+  }
+  document.getElementById('btnChalRead').addEventListener('click', chalRead);
+  // también al pegar (sin tocar el botón) y con Enter
+  document.getElementById('chalIn').addEventListener('paste', ()=>setTimeout(chalRead, 0));
+  document.getElementById('chalIn').addEventListener('keydown', ev=>{ if(ev.key === 'Enter'){ ev.preventDefault(); chalRead(); } });
   document.getElementById('chalList').addEventListener('click', ev=>{
     const g = ev.target.closest('[data-chal-go]'), d = ev.target.closest('[data-chal-del]');
     const x = chalList[Number((g || d || {}).dataset ? (g || d).dataset.chalGo || (g || d).dataset.chalDel : -1)]; if(!x) return;
@@ -4326,7 +4342,7 @@
     try{ const u = new URL(location.href); u.searchParams.delete('reto'); window.history.replaceState(null, '', u.pathname + u.search + u.hash); }catch(e){}
     showTab('desafio');
     document.getElementById('chalIn').value = String(reto).slice(0, 200);
-    document.getElementById('btnChalRead').click();
+    chalRead();
   })();
 
 })();

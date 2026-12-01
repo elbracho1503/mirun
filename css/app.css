@@ -924,3 +924,6 @@
   .histGhostBtns .ghostRunBtn{margin:8px 0 0;}
   #chalList .rtCard.chalNew{border-color:var(--good);} /* el reto recién leído: arriba, marcado "Nuevo" */
   #chalList .rtName .tag{margin-left:8px;font-size:12px;color:#7be3b8;border-color:#7be3b8;vertical-align:middle;}
+  #chalList .rtCard.flash{animation:chalFlash 1.2s ease-out;}
+  @keyframes chalFlash{0%,40%{background:rgba(123,227,184,.18);}100%{background:var(--track);}}
+  @media (prefers-reduced-motion: reduce){ #chalList .rtCard.flash{animation:none;} }
