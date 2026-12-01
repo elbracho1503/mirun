@@ -21,6 +21,7 @@ Todo se lee/escribe con `LS.get` / `LS.set` (sección `// ---------- STORAGE`).
 | `mirun_session` | Objeto o ausente | Sesión de rutina en curso `{rid, name, items:[{…ejercicio, done}], start, startTime, elapsedBefore, paused, savedAt}`; modo guiado (desde 2026-11-24) agrega `guided:true, mode, rest, order:[{i, s}], pos`, y `restEndsAt` (descanso corriendo) o `restLeft` (ms de descanso en pausa). Una sesión sin `guided` (versión anterior) se retoma en la vista de lista; se borra solo al guardar o descartar (nunca sola). Al abrir la app vuelve en pausa desde el último guardado; si pasaron más de 12 h se abre "Terminar" con la pregunta "¿Guardar lo hecho o descartar?" y se guarda `ask:true` hasta que se reanude, guarde o descarte. Si a la vez hay un `mirun_current`, la app abre en Correr y avisa de las dos. No va en la copia |
 | `mirun_phrases` | Objeto | Frase del día por lugar: `{inicio\|correr\|cortas\|superacion: {day:'AAAA-MM-DD', text, used:[textos ya mostrados en esta vuelta]}}`. Solo controla qué frase se muestra; no va en la copia |
 | `mirun_weekplan` | Objeto | Planeador de la semana: `{"0".."6": id de rutina}` (0 = domingo). Al borrar una rutina, su día queda libre. Va en la copia (`weekplan`): la importación solo acepta días 0 a 6 con rutinas que existen y solo completa días vacíos |
+| `mirun_challenges` | Array | Desafíos por código recibidos (desde 2026-12-01): `[{code, at}]`, los últimos 10, el más nuevo primero. `code` = `MIRUN1-T-metros-segundos-Nombre-CC` (T = C correr, A caminar, B bici; Nombre solo letras, hasta 15; CC = comprobación); `at` = fecha ISO en que se recibió. Cada código se vuelve a validar al leerlo. Va en la copia (`challenges`); la importación los valida, deja primero los del teléfono y no duplica |
 
 ## mirun_history — actividad
 ```js
@@ -67,6 +68,10 @@ Todo se lee/escribe con `LS.get` / `LS.set` (sección `// ---------- STORAGE`).
 - **Actividades con GPS y pausa automática** (desde 2026-11-18): `seconds` es el tiempo EN MOVIMIENTO (sin pausas manuales ni
   automáticas); si hubo pausas automáticas se agregan `autoPausedSeconds` (tiempo quieta descontado) y `autoPauses` (cuántas).
   Las actividades anteriores no cambian. Editar una actividad no toca `autoPausedSeconds`. La importación acepta los dos campos.
+- **Desafío por código** (desde 2026-12-01): una actividad hecha contra un desafío agrega `challenge: {name, dist, gsec, msec?}`
+  (`name` = quien retó, solo letras, hasta 15; `dist` km; `gsec` su tiempo; `msec` el tuyo al llegar, sin campo = no llegaste).
+  No lleva fecha ni ruta de nadie. Durante la carrera va como fantasma a ritmo parejo: `mirun_current.ghost` con `chal` = nombre
+  y `date: 'desafio'`. La importación acepta `challenge` solo con nombre y números válidos.
 - **Corredor fantasma** (desde 2026-11-30): una actividad con GPS hecha contra una anterior agrega
   `ghost: {date, dist, gsec, msec?}`: `date` = fecha (identificador) de la actividad fantasma, `dist` = su distancia (km),
   `gsec` = su tiempo (s), `msec` = tu tiempo al llegar a esa distancia (sin campo = no llegaste). Editar no lo toca.

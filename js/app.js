@@ -382,6 +382,9 @@
   let zoneBuf = [], zoneOut = null, zoneOutSince = 0, zoneLastSay = -1e9; // zona de ritmo durante la carrera (ver ZONA DE RITMO)
   let ghost = null, ghostNext = null; // corredor fantasma en curso / actividad elegida para la próxima salida (ver CORREDOR FANTASMA)
   let ghostRoute = null; // ruta del fantasma para el punto en el mapa: {pts, cum (m acumulados), len} (no se guarda)
+  // desafío por código: letra de cada tipo y ritmos posibles (s por km). Arriba: el Historial los usa al abrir (ver DESAFÍO POR CÓDIGO)
+  const CHAL_T = {correr: 'C', caminar: 'A', bici: 'B'};
+  const CHAL_PACE = {correr: [150, 1200], caminar: [360, 2400], bici: [60, 600]};
   // nombres de los bloques de intervalos: arriba porque el Historial se dibuja al abrir y los usa (ver INTERVALOS)
   const IVL_LBL = {calentamiento:'Calentamiento', suave:'Suave', fuerte:'Fuerte', serie:'Serie', descanso:'Descanso', calma:'Vuelta a la calma', extra:'Después del entreno'};
   const IVL_K = Object.keys(IVL_LBL);
@@ -413,6 +416,7 @@
     if(tab==='body') renderEvo();
     if(tab==='rutinas') renderRoutines();
     if(tab==='ivl') renderIvl();
+    if(tab==='desafio') renderChalScreen();
     if(tab==='profile') renderSpace();
     if(tab==='run'){ const rp = document.getElementById('runPhrase'); if(rp) rp.textContent = dailyPhrase('correr');
       if(profile.mapMode !== 'linea' && navigator.onLine) loadLeaflet(); }
@@ -444,6 +448,8 @@
       showTab('add'); document.getElementById('manForm').scrollIntoView({block:'start'}); // carrera sin GPS (a mano)
     } else if(o.dataset.plus === 'intervalos'){
       showTab('ivl'); // Intervalos con GPS (ver INTERVALOS)
+    } else if(o.dataset.plus === 'desafio'){
+      showTab('desafio'); // Desafío por código (ver DESAFÍO POR CÓDIGO)
     } else if(o.dataset.plus === 'rutina'){
       showTab('rutinas'); // Mis rutinas (ver MIS RUTINAS)
     } else {
@@ -1112,6 +1118,11 @@
     const d = new Date(h.date);
     openBigMap(routeOf(h), actInfo(h.type).n + ' · ' + d.toLocaleDateString('es-ES', {day:'numeric', month:'short'}));
   });
+  // "Retar a un amigo": hoja con el código de esa actividad (ver DESAFÍO POR CÓDIGO)
+  document.getElementById('histList').addEventListener('click', ev=>{
+    const b = ev.target.closest('[data-chal]'); if(!b) return;
+    const h = history.find(x=>x.date === decodeURIComponent(b.dataset.chal)); if(h) openChal(h);
+  });
   // "Correr contra esta": la actividad queda elegida como fantasma en la pantalla del GPS (ver CORREDOR FANTASMA)
   document.getElementById('histList').addEventListener('click', ev=>{
     const b = ev.target.closest('[data-ghost-run]'); if(!b) return;
@@ -1160,9 +1171,10 @@
           ${stepsOf(h) ? `<div class="histSteps">${stepsTxt(h)}</div>` : ''}
           ${ivlDetail(h.intervals)}
           ${h.ghost ? `<div class="histGhost">${esc(ghostSummary(h.ghost))}</div>` : ''}
+          ${h.challenge ? `<div class="histGhost">${esc(ghostSummary(h.challenge))}</div>` : ''}
           ${hasRoute ? `<div class="mini-route" data-map="${encodeURIComponent(h.date)}"><canvas id="hist-route-${ri}" data-ri="${ri}"></canvas>
             <button class="mapBigBtn" aria-label="Ver mapa a pantalla completa">Ver mapa</button></div>` : ''}
-          ${ghostOk(h) ? `<button class="linkBtn ghostRunBtn" data-ghost-run="${encodeURIComponent(h.date)}">Correr contra esta</button>` : ''}
+          ${ghostOk(h) ? `<div class="histGhostBtns">${chalOk(h) ? `<button class="linkBtn ghostRunBtn" data-chal="${encodeURIComponent(h.date)}">Retar a un amigo</button>` : ''}<button class="linkBtn ghostRunBtn" data-ghost-run="${encodeURIComponent(h.date)}">Correr contra esta</button></div>` : ''}
         </div>`;
       }
       // pasos: un solo aviso si falta la estatura y hay caminatas o carreras con distancia
@@ -2414,7 +2426,8 @@
     let runSaved = true;
     const ivlInfo = ivl ? ivlFinish(sec) : null; // detalle de cada bloque del entreno por intervalos
     // corredor fantasma: {date (de la actividad fantasma), dist (km), gsec (su tiempo), msec (el tuyo a esa distancia; sin campo = no llegaste)}
-    const ghostInfo = ghost ? Object.assign({date: ghost.date, dist: Math.round(ghost.dist * 1000) / 1000, gsec: Math.round(ghost.sec)},
+    // desafío por código: {name (quien retó), dist, gsec, msec?} en el campo challenge
+    const ghostInfo = ghost ? Object.assign(ghost.chal ? {name: ghost.chal} : {date: ghost.date}, {dist: Math.round(ghost.dist * 1000) / 1000, gsec: Math.round(ghost.sec)},
       ghost.done ? {msec: ghost.done.msec} : {}) : null;
     if(totalDist > 0.01){
       history.push({
@@ -2428,7 +2441,7 @@
         type: runType,
         ...autoInfo, // pausa automática (solo si hubo)
         ...(ivlInfo && ivlInfo.blocks.length ? {intervals: ivlInfo} : {}), // intervalos: {name, kind, blocks:[{k, s, d, r}]}
-        ...(ghostInfo ? {ghost: ghostInfo} : {}) // resultado contra el corredor fantasma
+        ...(ghostInfo ? (ghostInfo.name ? {challenge: ghostInfo} : {ghost: ghostInfo}) : {}) // resultado contra el fantasma o el desafío
       });
       sumRunDate = history[history.length - 1].date;
       runSaved = saveRunToHistory(history[history.length - 1]);
@@ -2455,6 +2468,8 @@
     const sg = document.getElementById('sumGhost'); // contra el corredor fantasma
     sg.style.display = ghostInfo ? '' : 'none'; sg.textContent = ghostInfo ? ghostSummary(ghostInfo) : '';
     sg.className = ghostInfo && ghostInfo.msec !== undefined && ghostInfo.gsec - ghostInfo.msec >= 0 ? 'won' : '';
+    const sumRun = sumRunDate ? history.find(x=>x.date === sumRunDate) : null; // "Retar a un amigo" con esta actividad
+    document.getElementById('sumChalRow').style.display = sumRun && chalOk(sumRun) ? '' : 'none';
 
     const sumMapWrap = document.getElementById('sumMapWrap');
     sumPath = [];
@@ -2845,7 +2860,8 @@
   }
   function ghostStep(){ return imp() ? KM_MI / 4 : 0.5; }
   function ghostStart(h){
-    return {date: h.date, type: ghostType(h), dist: h.dist, sec: h.seconds, knots: ghostKnots(h), step: ghostStep(), sign: 0, pass: 0, lastSay: -1e9, done: null};
+    return Object.assign({date: h.date, type: ghostType(h), dist: h.dist, sec: h.seconds, knots: ghostKnots(h), step: ghostStep(), sign: 0, pass: 0, lastSay: -1e9, done: null},
+      h.chal ? {chal: h.chal} : {}); // chal: nombre de quien retó (desafío por código)
   }
   function ghostRestore(st){ // fantasma guardado en mirun_current (al retomar); si algo no cuadra, sin fantasma
     if(!st || typeof st.date !== 'string' || !GHOST_TYPES.includes(st.type) || !(st.dist > 0) || !(st.sec > 0) || !Array.isArray(st.knots)) return null;
@@ -2853,7 +2869,8 @@
     if(knots.length < 2 || knots.some((p, i)=>i && p[0] < knots[i-1][0])) return null;
     return {date: st.date.slice(0, 40), type: st.type, dist: Number(st.dist), sec: Number(st.sec), knots,
       step: Number(st.step) || ghostStep(), sign: [1, -1].includes(st.sign) ? st.sign : 0, pass: [1, -1].includes(st.pass) ? st.pass : 0, lastSay: isFinite(st.lastSay) ? Number(st.lastSay) : -1e9,
-      done: st.done && isFinite(st.done.msec) && isFinite(st.done.diff) ? {msec: Number(st.done.msec), diff: Number(st.done.diff)} : null};
+      done: st.done && isFinite(st.done.msec) && isFinite(st.done.diff) ? {msec: Number(st.done.msec), diff: Number(st.done.diff)} : null,
+      ...(typeof st.chal === 'string' && chalName(st.chal) === st.chal && st.chal ? {chal: st.chal} : {})};
   }
   function ghostDay(d){ return new Date(d).toLocaleDateString('es-ES', {day: 'numeric', month: 'short'}).replace('.', ''); }
   function ghostM(m, spoken){ // metros (o yardas en millas) para la pantalla o la voz
@@ -2865,46 +2882,48 @@
     if(!spoken) return m ? m + ':' + String(r).padStart(2, '0') + ' min' : r + ' s';
     return (m ? m + (m === 1 ? ' minuto' : ' minutos') + (r ? ' y ' : '') : '') + (r || !m ? r + (r === 1 ? ' segundo' : ' segundos') : '');
   }
-  function ghostResult(diff, spoken){ // diff > 0 = le ganaste
-    if(spoken) return diff > 0 ? '¡Le ganaste a tu fantasma por ' + ghostSecs(diff, true) + '!' : diff < 0 ? 'Tu fantasma ganó por ' + ghostSecs(diff, true) + '.' : 'Empataste con tu fantasma.';
-    return diff > 0 ? 'Le ganaste por ' + ghostSecs(diff) : diff < 0 ? 'Tu fantasma ganó por ' + ghostSecs(diff) : 'Empate con tu fantasma';
+  function ghostResult(diff, spoken, who){ // diff > 0 = le ganaste; who: 'tu fantasma' o el nombre de quien retó
+    who = who || 'tu fantasma'; const Who = who.charAt(0).toUpperCase() + who.slice(1);
+    if(spoken) return diff > 0 ? '¡Le ganaste a ' + who + ' por ' + ghostSecs(diff, true) + '!' : diff < 0 ? Who + ' ganó por ' + ghostSecs(diff, true) + '.' : 'Empataste con ' + who + '.';
+    return diff > 0 ? 'Le ganaste por ' + ghostSecs(diff) : diff < 0 ? Who + ' ganó por ' + ghostSecs(diff) : 'Empate con ' + who;
   }
   // resultado guardado en la actividad (campo ghost), para el resumen y el Historial
-  function ghostSummary(gi){
-    const t = 'Contra tu fantasma del ' + ghostDay(gi.date) + ' (' + fmtD(gi.dist) + '): ';
+  function ghostSummary(gi){ // gi.name = desafío por código (campo challenge); si no, fantasma (campo ghost)
+    const t = (gi.name ? 'Desafío de ' + gi.name : 'Contra tu fantasma del ' + ghostDay(gi.date)) + ' (' + fmtD(gi.dist) + '): ';
     if(gi.msec === undefined) return t + 'no llegaste a su distancia';
     const d = gi.gsec - gi.msec;
-    return t + (d > 0 ? 'le ganaste por ' + ghostSecs(d) : d < 0 ? 'tu fantasma ganó por ' + ghostSecs(d) : 'empate') +
+    return t + (d > 0 ? 'le ganaste por ' + ghostSecs(d) : d < 0 ? (gi.name || 'tu fantasma') + ' ganó por ' + ghostSecs(d) : 'empate') +
       ' (' + fmtTime(gi.msec) + ' contra ' + fmtTime(gi.gsec) + ')';
   }
   function ghostTick(sec){
     const box = document.getElementById('ghostInd'), g = ghost;
     if(!g || !running){ box.style.display = 'none'; return; }
     box.style.display = '';
-    const st = document.getElementById('ghostState'), now = document.getElementById('ghostNow'), from = ' · fantasma del ' + ghostDay(g.date);
+    const st = document.getElementById('ghostState'), now = document.getElementById('ghostNow');
+    const who = g.chal || 'tu fantasma', Who = g.chal || 'Él', from = g.chal ? ' · desafío de ' + g.chal : ' · fantasma del ' + ghostDay(g.date);
     if(!g.done && !paused && totalDist >= g.dist){ // llegaste a su distancia: resultado (se dice siempre)
       g.done = {msec: Math.round(sec), diff: Math.round(g.sec - sec)};
-      say(ghostResult(g.done.diff, true)); g.lastSay = sec; saveCurrentRun(true);
+      say(ghostResult(g.done.diff, true, who)); g.lastSay = sec; saveCurrentRun(true);
     }
     if(g.done){
       box.className = g.done.diff >= 0 ? 'ahead' : 'behind';
-      st.textContent = ghostResult(g.done.diff); now.textContent = fmtD(g.dist) + ' en ' + fmtTime(g.done.msec) + ' (él: ' + fmtTime(g.sec) + ')' + from;
+      st.textContent = ghostResult(g.done.diff, false, who); now.textContent = fmtD(g.dist) + ' en ' + fmtTime(g.done.msec) + ' (' + (g.chal || 'él') + ': ' + fmtTime(g.sec) + ')' + from;
       return;
     }
     const diff = (totalDist - ghostDistAt(g, sec)) * 1000; // metros: + adelante, - atrás
     box.className = paused ? 'wait' : diff >= 0 ? 'ahead' : 'behind';
-    st.textContent = paused ? 'En pausa' : Math.abs(diff) < 5 ? 'A la par de tu fantasma' : 'Vas ' + ghostM(Math.abs(diff)) + (diff > 0 ? ' adelante' : ' atrás');
-    now.textContent = (sec >= g.sec ? 'Ya llegó: te faltan ' + ghostM((g.dist - totalDist) * 1000) : 'Él lleva ' + fmtD(ghostDistAt(g, sec))) + from;
+    st.textContent = paused ? 'En pausa' : Math.abs(diff) < 5 ? 'A la par de ' + who : 'Vas ' + ghostM(Math.abs(diff)) + (diff > 0 ? ' adelante' : ' atrás');
+    now.textContent = (sec >= g.sec ? 'Ya llegó: te faltan ' + ghostM((g.dist - totalDist) * 1000) : Who + ' lleva ' + fmtD(ghostDistAt(g, sec))) + from;
     if(paused) return;
     const sign = diff >= 5 ? 1 : diff <= -5 ? -1 : 0;
     let msg = null, isStep = false;
     if(sign && g.sign && sign !== g.sign) g.pass = sign; // lo pasaste o te pasó: se dice apenas se pueda (si sigue así)
     if(sign) g.sign = sign;
     if(g.pass && g.pass !== g.sign) g.pass = 0;
-    if(g.pass) msg = g.pass > 0 ? '¡Pasaste a tu fantasma!' : 'Tu fantasma te pasó.';
+    if(g.pass) msg = g.pass > 0 ? '¡Pasaste a ' + who + '!' : (g.chal || 'Tu fantasma') + ' te pasó.';
     if(!msg && totalDist >= g.step){
       isStep = true;
-      msg = Math.abs(diff) < 5 ? 'Vas a la par de tu fantasma.' : 'Vas ' + ghostM(Math.abs(diff), true) + (diff > 0 ? ' adelante' : ' atrás') + ' de tu fantasma.';
+      msg = Math.abs(diff) < 5 ? 'Vas a la par de ' + who + '.' : 'Vas ' + ghostM(Math.abs(diff), true) + (diff > 0 ? ' adelante' : ' atrás') + ' de ' + who + '.';
     }
     if(msg && sec - g.lastSay >= 60 && sec - zoneLastSay >= 5){
       say(msg); g.lastSay = sec; g.pass = 0;
@@ -2934,7 +2953,8 @@
   function renderGhostPre(){
     const b = document.getElementById('ghostPre'), g = ghostNext;
     b.style.display = g && !running ? '' : 'none';
-    if(g) b.querySelector('span').innerHTML = '<b>Fantasma: ' + esc(typeName(ghostType(g))) + ' del ' + esc(ghostDay(g.date)) + '</b><small>' +
+    if(g) b.querySelector('span').innerHTML = (g.chal ? '<b>Desafío de ' + esc(g.chal) + ': ' + esc(typeName(ghostType(g))) + '</b><small>'
+      : '<b>Fantasma: ' + esc(typeName(ghostType(g))) + ' del ' + esc(ghostDay(g.date)) + '</b><small>') +
       esc(fmtD(g.dist) + ' · ' + fmtTime(g.seconds) + ' · ' + paceTxt(g.seconds, g.dist) + ' ' + paceU()) + '</small>';
     document.getElementById('btnGhostPick').textContent = g ? 'Cambiar fantasma' : 'Correr contra mi fantasma';
     if(!g) document.getElementById('ghostList').style.display = 'none';
@@ -2974,6 +2994,126 @@
     ghostChoose(h); document.getElementById('ghostList').style.display = 'none';
   });
   document.getElementById('btnGhostPreDel').addEventListener('click', ()=>{ ghostNext = null; renderGhostPre(); });
+
+  // ---------- DESAFÍO POR CÓDIGO ----------
+  // Código de texto que se comparte: MIRUN1-T-metros-segundos-Nombre-CC. T = C correr, A caminar, B bici; Nombre = solo
+  // letras, hasta 15 (por defecto el del Perfil; "Amigo" si no hay); CC = 2 caracteres de comprobación (detecta un número o
+  // letra cambiada). NUNCA lleva ruta, ubicación ni fecha. Al leerlo: formato exacto, comprobación y valores posibles; si
+  // algo falla no se guarda nada. Nada del código se ejecuta y el nombre se muestra siempre como texto.
+  // (CHAL_T y CHAL_PACE están arriba, junto a let history: el Historial usa chalOk al abrir)
+  function chalName(t){ return String(t || '').replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/g, '').slice(0, 15); }
+  function chalSum(body){ let h = 7; for(const ch of body.toUpperCase()) h = (h * 31 + ch.codePointAt(0)) % 1296; return h.toString(36).toUpperCase().padStart(2, '0'); }
+  function chalValid(type, m, s){ // valores posibles: 100 m a 100 km, 1 min a 12 h y un ritmo de ese tipo
+    const p = CHAL_PACE[type]; if(!p || !Number.isInteger(m) || !Number.isInteger(s)) return false;
+    if(m < 100 || m > 100000 || s < 60 || s > 43200) return false;
+    const pace = s / (m / 1000); return pace >= p[0] && pace <= p[1];
+  }
+  function chalMake(type, m, s, name){
+    if(!chalValid(type, m, s)) return null;
+    const body = 'MIRUN1-' + CHAL_T[type] + '-' + m + '-' + s + '-' + (chalName(name) || 'Amigo');
+    return body + '-' + chalSum(body);
+  }
+  // lee un código (o un mensaje que lo trae): {type, m, s, name, code} o {error: 'formato' | 'suma' | 'valores'}
+  function chalParse(text){
+    try{
+      const x = String(text || '').slice(0, 2000).match(/MIRUN1-([CAB])-(\d{3,6})-(\d{2,5})-([A-Za-zÁÉÍÓÚÜÑáéíóúüñ]{1,15})-([0-9A-Za-z]{2})(?![0-9A-Za-z])/i);
+      if(!x) return {error: 'formato'};
+      const type = Object.keys(CHAL_T).find(k=>CHAL_T[k] === x[1].toUpperCase()), m = Number(x[2]), s = Number(x[3]), name = x[4];
+      const body = 'MIRUN1-' + CHAL_T[type] + '-' + m + '-' + s + '-' + name;
+      if(String(m) !== x[2] || String(s) !== x[3] || chalSum(body) !== x[5].toUpperCase()) return {error: 'suma'};
+      if(!chalValid(type, m, s)) return {error: 'valores'};
+      return {type, m, s, name, code: body + '-' + chalSum(body)};
+    }catch(e){ return {error: 'formato'}; }
+  }
+  function chalOk(h){ return ghostOk(h) && chalValid(ghostType(h), Math.round(h.dist * 1000), Math.round(h.seconds)); }
+  // hoja "Retar a un amigo"
+  let chalRun = null; // la actividad del reto que se está armando
+  const chalSheet = document.getElementById('chalSheet');
+  function chalCurrent(){ return chalRun ? chalMake(ghostType(chalRun), Math.round(chalRun.dist * 1000), Math.round(chalRun.seconds), document.getElementById('chalName').value) : null; }
+  function chalShareText(code){
+    const t = ghostType(chalRun);
+    return '¡Te reto en MiRun! ' + typeName(t) + ' ' + fmtD(chalRun.dist) + ' en ' + fmtTime(Math.round(chalRun.seconds)) +
+      '. En MiRun toca + → Desafío por código y pega este código: ' + code;
+  }
+  function renderChalSheet(){ document.getElementById('chalCode').textContent = chalCurrent() || ''; }
+  function openChal(h){
+    if(!chalOk(h)) return;
+    chalRun = h;
+    document.getElementById('chalWhat').textContent = typeName(ghostType(h)) + ' · ' + fmtD(h.dist) + ' en ' + fmtTime(Math.round(h.seconds)) + ' (' + paceTxt(h.seconds, h.dist) + ' ' + paceU() + ')';
+    document.getElementById('chalName').value = chalName(profile.name);
+    document.getElementById('chalMsg').textContent = '';
+    renderChalSheet(); chalSheet.classList.add('show');
+  }
+  function closeChal(){ chalSheet.classList.remove('show'); chalRun = null; }
+  document.getElementById('chalName').addEventListener('input', ev=>{
+    const c = chalName(ev.target.value); if(c !== ev.target.value) ev.target.value = c; // solo letras
+    renderChalSheet();
+  });
+  function chalNote(t){ document.getElementById('chalMsg').textContent = t; }
+  function chalCopy(code){
+    const fail = ()=>chalNote('No se pudo copiar solo: mantén presionado el código y elige Copiar.');
+    try{ navigator.clipboard.writeText(code).then(()=>chalNote('Código copiado. Pégalo en un mensaje para tu amigo.'), fail); }catch(e){ fail(); }
+  }
+  document.getElementById('btnChalCopy').addEventListener('click', ()=>{ const c = chalCurrent(); if(c) chalCopy(c); });
+  document.getElementById('btnChalShare').addEventListener('click', ()=>{
+    const c = chalCurrent(); if(!c) return;
+    if(navigator.share){ navigator.share({text: chalShareText(c)}).catch(()=>{}); } // si cancela, no pasa nada
+    else chalCopy(chalShareText(c));
+  });
+  document.getElementById('btnChalClose').addEventListener('click', closeChal);
+  chalSheet.addEventListener('click', ev=>{ if(ev.target === chalSheet) closeChal(); });
+  document.getElementById('btnSumChal').addEventListener('click', ()=>{
+    const h = sumRunDate ? history.find(x=>x.date === sumRunDate) : null; if(h) openChal(h);
+  });
+  // recibidos: mirun_challenges = [{code, at}] (los últimos 10, el más nuevo primero). Cada código se vuelve a validar al leerlo.
+  function cleanChalList(a){
+    const out = [];
+    (Array.isArray(a) ? a : []).forEach(x=>{
+      const p = x && chalParse(x.code); if(!p || p.error || out.some(y=>y.code === p.code)) return;
+      out.push({code: p.code, at: typeof x.at === 'string' && !isNaN(new Date(x.at)) ? x.at.slice(0, 40) : new Date().toISOString()});
+    });
+    return out.slice(0, 10);
+  }
+  let chalList = cleanChalList(LS.get('mirun_challenges', []));
+  function chalTxt(p){ return typeName(p.type) + ' ' + fmtD(p.m / 1000) + ' en ' + fmtTime(p.s) + ' (' + paceTxt(p.s, p.m / 1000) + ' ' + paceU() + ')'; }
+  let chalShown = null; // el desafío que se ve para aceptar
+  function renderChalScreen(){
+    const l = document.getElementById('chalList');
+    l.innerHTML = chalList.length ? chalList.map((x, i)=>{ const p = chalParse(x.code);
+      return `<div class="rtCard"><div class="rtName">${esc(p.name)} te reta</div><div class="hint">${esc(chalTxt(p))} · recibido el ${esc(ghostDay(x.at))}</div>
+        <div class="btnRow"><button class="btn btn-start" data-chal-go="${i}">Aceptar</button></div>
+        <button class="linkBtn rtDel" data-chal-del="${i}">Borrar</button></div>`; }).join('')
+      : '<div class="hint">Todavía no has recibido desafíos. Cuando pegues un código, queda aquí.</div>';
+  }
+  function chalAccept(p){ // queda elegido en la pantalla del GPS como un fantasma a ritmo parejo (sin mapa)
+    ghostChoose({date: 'desafio', type: p.type, dist: p.m / 1000, seconds: p.s, splits: [], chal: p.name});
+  }
+  document.getElementById('btnChalRead').addEventListener('click', ()=>{
+    const msg = document.getElementById('chalInMsg'), prev = document.getElementById('chalPreview');
+    const p = chalParse(document.getElementById('chalIn').value);
+    prev.style.display = 'none'; chalShown = null;
+    if(p.error){
+      msg.textContent = {formato: 'No encontré un código de MiRun. Revisa que esté completo.',
+        suma: 'Ese código no cuadra: tiene un número o una letra cambiada. Pide que te lo manden otra vez.',
+        valores: 'Ese código trae números que no son posibles. Pide que te lo manden otra vez.'}[p.error];
+      msg.style.color = 'var(--amber)'; return;
+    }
+    chalList = [{code: p.code, at: new Date().toISOString()}].concat(chalList.filter(x=>x.code !== p.code)).slice(0, 10);
+    LS.set('mirun_challenges', chalList);
+    msg.textContent = ''; chalShown = p;
+    document.getElementById('chalPrevT').textContent = p.name + ' te reta';
+    document.getElementById('chalPrevS').textContent = chalTxt(p);
+    prev.style.display = ''; renderChalScreen();
+  });
+  document.getElementById('btnChalGo').addEventListener('click', ()=>{ if(chalShown) chalAccept(chalShown); });
+  document.getElementById('chalList').addEventListener('click', ev=>{
+    const g = ev.target.closest('[data-chal-go]'), d = ev.target.closest('[data-chal-del]');
+    const x = chalList[Number((g || d || {}).dataset ? (g || d).dataset.chalGo || (g || d).dataset.chalDel : -1)]; if(!x) return;
+    const p = chalParse(x.code);
+    if(g){ if(!p.error) chalAccept(p); return; }
+    if(!confirm('¿Borrar el desafío de ' + p.name + '?')) return;
+    chalList = chalList.filter(y=>y !== x); LS.set('mirun_challenges', chalList); renderChalScreen();
+  });
 
   // ---------- RACHA Y REGISTRO DE ACTIVIDADES ----------
   // fecha local AAAA-MM-DD de un Date
@@ -3943,7 +4083,7 @@
   document.getElementById('btnExport').addEventListener('click', ()=>{
     LS.set('mirun_lastBackup', new Date().toISOString(), 'quiet');
     const data = JSON.stringify({app:'MiRun', version:4, exported:new Date().toISOString(), photo: LS.get('mirun_photo', null),
-                                 profile, goal, history, body, routines, weekplan: weekPlan(), intervals: ivlPlans});
+                                 profile, goal, history, body, routines, weekplan: weekPlan(), intervals: ivlPlans, challenges: chalList});
     const blob = new Blob([data], {type:'application/json'});
     const a = document.createElement('a');
     const d = new Date();
@@ -3992,6 +4132,11 @@
                 Number(h.ghost.gsec) > 0 && Number(h.ghost.gsec) < 864000 ? {ghost: Object.assign({date: h.ghost.date.slice(0, 40),
                 dist: Math.round(Number(h.ghost.dist) * 1000) / 1000, gsec: Math.round(Number(h.ghost.gsec))},
                 Number(h.ghost.msec) > 0 && Number(h.ghost.msec) < 864000 ? {msec: Math.round(Number(h.ghost.msec))} : {})} : {}),
+            // resultado de un desafío por código: nombre (solo letras, hasta 15) y números válidos
+            ...(h.challenge && typeof h.challenge === 'object' && typeof h.challenge.name === 'string' && h.challenge.name && chalName(h.challenge.name) === h.challenge.name &&
+                Number(h.challenge.dist) >= 0.1 && Number(h.challenge.dist) <= 100 && Number(h.challenge.gsec) >= 60 && Number(h.challenge.gsec) <= 43200 ? {challenge: Object.assign({
+                name: h.challenge.name, dist: Math.round(Number(h.challenge.dist) * 1000) / 1000, gsec: Math.round(Number(h.challenge.gsec))},
+                Number(h.challenge.msec) > 0 && Number(h.challenge.msec) < 864000 ? {msec: Math.round(Number(h.challenge.msec))} : {})} : {}),
             // campos de v5 (actividades): solo valores conocidos
             ...(ACTIVITIES.some(a=>a.k === h.type) ? {type: h.type} : {}),
             ...(INTENSITY.includes(h.intensity) ? {intensity: h.intensity} : {}),
@@ -4051,6 +4196,11 @@
         if(Array.isArray(data.intervals)){
           cleanIvlPlans(data.intervals).forEach(p=>{ if(ivlPlans.length < 30 && !ivlPlans.some(x=>x.id === p.id)){ ivlPlans.push(p); nuevosIvl++; } });
           if(nuevosIvl) saveIvlPlans();
+        }
+        // desafíos recibidos (copias nuevas): cada código se valida de nuevo; los de este teléfono quedan primero; máx. 10
+        if(Array.isArray(data.challenges)){
+          const merged = cleanChalList(chalList.concat(data.challenges.slice(0, 50)));
+          if(merged.length !== chalList.length){ chalList = merged; LS.set('mirun_challenges', chalList); }
         }
         // semana (copias nuevas): solo días 0 a 6 con rutinas que existen; completa días vacíos, no pisa
         if(data.weekplan && typeof data.weekplan === 'object' && !Array.isArray(data.weekplan)){

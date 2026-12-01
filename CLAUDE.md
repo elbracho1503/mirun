@@ -58,7 +58,7 @@ Los números de línea cambian; busca por marcador. CSS → `css/app.css`, HTML 
 | CSS del diseño azul (encima del base) | `DISEÑO v5` |
 | Cabecera (botón Perfil con engranaje y "Perfil") y menú inferior con "+" | `<header>`, `Menú inferior`, `id="plusSheet"` (CSS: `MENÚ CON "+"`, `BOTÓN PERFIL DE LA CABECERA`) |
 | CSS de Inicio, calendario, chips | `INICIO: racha` |
-| Pantallas HTML | `<!-- HOME SCREEN`, `RUN SCREEN`, `GOAL`, `HISTORY`, `INTERVALOS` (`id="tab-ivl"`), `REGISTRAR` (`id="tab-add"`), `RECORDS`, `BODY`, `PROFILE` |
+| Pantallas HTML | `<!-- HOME SCREEN`, `RUN SCREEN`, `GOAL`, `HISTORY`, `INTERVALOS` (`id="tab-ivl"`), `DESAFÍO POR CÓDIGO` (`id="tab-desafio"`), `REGISTRAR` (`id="tab-add"`), `RECORDS`, `BODY`, `PROFILE` |
 | Formulario de actividad y carrera a mano (HTML): pantalla Registrar, se abre desde el "+" (`data-plus="manual"` / `"carrera"`) | `id="actForm"`, `id="manForm"` |
 | Resumen al terminar: la carrera ya quedó guardada; "Guardar" cierra y "Descartar" la quita con confirmación (`btnSumDiscard`, `sumRunDate`) | `id="summaryOverlay"` |
 | Íconos SVG de Lucide (`ICONS`, `ico('nombre')`; licencia en `docs/LICENCIAS.md`). Nunca emojis como íconos | `// ---------- ÍCONOS` (CSS: `.ico` en `DISEÑO 2`) |
@@ -82,6 +82,7 @@ Los números de línea cambian; busca por marcador. CSS → `css/app.css`, HTML 
 | Evolución: vistas Actividad / Cuerpo, períodos, gráficos y comparación (`renderEvo`) | `// ---------- EVOLUCIÓN` (HTML: `id="evoTabs"`, CSS: `EVOLUCIÓN`) |
 | GPS, tiempo, calorías, splits | `// ---------- RUN LOGIC` |
 | Zona de ritmo (`goal.zone`, `readZone`, `zoneTick`: ritmo de los últimos 30 s o 100 m, aviso por voz si 20 s fuera, máx. 1 por minuto; apagada en intervalos) | `// ---------- ZONA DE RITMO` (HTML: `id="zoneRun"`, `id="zoneInd"`, Metas `zoneGoalA/B`; CSS: `ZONA DE RITMO`) |
+| Desafío por código (`chalMake`, `chalParse`: formato `MIRUN1-T-metros-segundos-Nombre-CC` con comprobación y valores posibles; nunca ruta ni ubicación; hoja "Retar a un amigo" `openChal` con nombre editable, Compartir/Copiar; recibidos `chalList` / `mirun_challenges` (10); aceptar = fantasma a ritmo parejo con `chal`; resultado en el campo `challenge`. `CHAL_T` y `CHAL_PACE` van arriba por el Historial) | `// ---------- DESAFÍO POR CÓDIGO` (HTML: `id="tab-desafio"`, `id="chalSheet"`, `id="sumChalRow"`; "+" `data-plus="desafio"`; Historial `data-chal`; CSS: `DESAFÍO POR CÓDIGO`) |
 | Corredor fantasma (`ghost`, `ghostNext`, `ghostTick`: avanza por km con los splits de esa actividad y el tiempo en movimiento; voz cada 500 m y al pasarlo, máx. 1 por minuto; punto gris en el mapa `ghostPoint` si empiezas a < 200 m; resultado `ghostSummary`; lista del mismo tipo con "Mejor N km" `ghostBests` (`ghostOk`: con GPS, aunque ya no tenga mapa); no va con intervalos) | `// ---------- CORREDOR FANTASMA` (HTML: `id="ghostPre"`, `id="btnGhostPick"`, `id="ghostList"`, `id="ghostInd"`, `id="sumGhost"`; Historial `data-ghost-run`; CSS: `CORREDOR FANTASMA`) |
 | Pausa automática (quieta 2 min / 25 m, sigue sola a 15 m; `autoPause`, `autoResume`, `autoPausedSeconds`) | `// ---------- PAUSA AUTOMÁTICA` (HTML: `id="autoPauseBox"`, CSS: `PAUSA AUTOMÁTICA`) |
 | Voz (y "Voz" elegida en Perfil: `profile.voiceName`, `chosenVoice`, `renderVoicePick`) | `// ---------- AVISO POR VOZ`, `// ---------- ELEGIR LA VOZ` |
