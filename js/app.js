@@ -1159,6 +1159,7 @@
           </div>
           ${stepsOf(h) ? `<div class="histSteps">${stepsTxt(h)}</div>` : ''}
           ${ivlDetail(h.intervals)}
+          ${h.ghost ? `<div class="histGhost">${esc(ghostSummary(h.ghost))}</div>` : ''}
           ${hasRoute ? `<div class="mini-route" data-map="${encodeURIComponent(h.date)}"><canvas id="hist-route-${ri}" data-ri="${ri}"></canvas>
             <button class="mapBigBtn" aria-label="Ver mapa a pantalla completa">Ver mapa</button></div>` : ''}
           ${ghostOk(h) ? `<button class="linkBtn ghostRunBtn" data-ghost-run="${encodeURIComponent(h.date)}">Correr contra esta</button>` : ''}
@@ -2412,6 +2413,9 @@
     const recBefore = computeRecords(history);
     let runSaved = true;
     const ivlInfo = ivl ? ivlFinish(sec) : null; // detalle de cada bloque del entreno por intervalos
+    // corredor fantasma: {date (de la actividad fantasma), dist (km), gsec (su tiempo), msec (el tuyo a esa distancia; sin campo = no llegaste)}
+    const ghostInfo = ghost ? Object.assign({date: ghost.date, dist: Math.round(ghost.dist * 1000) / 1000, gsec: Math.round(ghost.sec)},
+      ghost.done ? {msec: ghost.done.msec} : {}) : null;
     if(totalDist > 0.01){
       history.push({
         date: new Date().toISOString(),
@@ -2423,7 +2427,8 @@
         splits: splits,
         type: runType,
         ...autoInfo, // pausa automática (solo si hubo)
-        ...(ivlInfo && ivlInfo.blocks.length ? {intervals: ivlInfo} : {}) // intervalos: {name, kind, blocks:[{k, s, d, r}]}
+        ...(ivlInfo && ivlInfo.blocks.length ? {intervals: ivlInfo} : {}), // intervalos: {name, kind, blocks:[{k, s, d, r}]}
+        ...(ghostInfo ? {ghost: ghostInfo} : {}) // resultado contra el corredor fantasma
       });
       sumRunDate = history[history.length - 1].date;
       runSaved = saveRunToHistory(history[history.length - 1]);
@@ -2447,6 +2452,9 @@
     document.getElementById('sumSteps').textContent = stepsTxt({type: runType, dist: totalDist}) + // pasos aproximados
       (autoInfo.autoPauses ? (stepsTxt({type: runType, dist: totalDist}) ? ' · ' : '') + 'Sin moverte ' + fmtTime(autoInfo.autoPausedSeconds) + ' (pausa automática, no cuenta)' : '');
     resetAutoPause(); showAutoPause(false);
+    const sg = document.getElementById('sumGhost'); // contra el corredor fantasma
+    sg.style.display = ghostInfo ? '' : 'none'; sg.textContent = ghostInfo ? ghostSummary(ghostInfo) : '';
+    sg.className = ghostInfo && ghostInfo.msec !== undefined && ghostInfo.gsec - ghostInfo.msec >= 0 ? 'won' : '';
 
     const sumMapWrap = document.getElementById('sumMapWrap');
     sumPath = [];
@@ -2858,6 +2866,14 @@
   function ghostResult(diff, spoken){ // diff > 0 = le ganaste
     if(spoken) return diff > 0 ? '¡Le ganaste a tu fantasma por ' + ghostSecs(diff, true) + '!' : diff < 0 ? 'Tu fantasma ganó por ' + ghostSecs(diff, true) + '.' : 'Empataste con tu fantasma.';
     return diff > 0 ? 'Le ganaste por ' + ghostSecs(diff) : diff < 0 ? 'Tu fantasma ganó por ' + ghostSecs(diff) : 'Empate con tu fantasma';
+  }
+  // resultado guardado en la actividad (campo ghost), para el resumen y el Historial
+  function ghostSummary(gi){
+    const t = 'Contra tu fantasma del ' + ghostDay(gi.date) + ' (' + fmtD(gi.dist) + '): ';
+    if(gi.msec === undefined) return t + 'no llegaste a su distancia';
+    const d = gi.gsec - gi.msec;
+    return t + (d > 0 ? 'le ganaste por ' + ghostSecs(d) : d < 0 ? 'tu fantasma ganó por ' + ghostSecs(d) : 'empate') +
+      ' (' + fmtTime(gi.msec) + ' contra ' + fmtTime(gi.gsec) + ')';
   }
   function ghostTick(sec){
     const box = document.getElementById('ghostInd'), g = ghost;
@@ -3969,6 +3985,11 @@
             ...(h.intervals && typeof h.intervals === 'object' && cleanIvlBlocks(h.intervals.blocks).length ? {intervals: {
               name: String(h.intervals.name || 'Intervalos').slice(0, 40), kind: ['tiempo','distancia','libre'].includes(h.intervals.kind) ? h.intervals.kind : 'libre',
               blocks: cleanIvlBlocks(h.intervals.blocks)}} : {}),
+            // resultado contra el corredor fantasma: fecha (texto corto) y números válidos
+            ...(h.ghost && typeof h.ghost === 'object' && typeof h.ghost.date === 'string' && Number(h.ghost.dist) > 0 && Number(h.ghost.dist) < 1000 &&
+                Number(h.ghost.gsec) > 0 && Number(h.ghost.gsec) < 864000 ? {ghost: Object.assign({date: h.ghost.date.slice(0, 40),
+                dist: Math.round(Number(h.ghost.dist) * 1000) / 1000, gsec: Math.round(Number(h.ghost.gsec))},
+                Number(h.ghost.msec) > 0 && Number(h.ghost.msec) < 864000 ? {msec: Math.round(Number(h.ghost.msec))} : {})} : {}),
             // campos de v5 (actividades): solo valores conocidos
             ...(ACTIVITIES.some(a=>a.k === h.type) ? {type: h.type} : {}),
             ...(INTENSITY.includes(h.intensity) ? {intensity: h.intensity} : {}),

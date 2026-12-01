@@ -908,3 +908,6 @@
   #ghostInd.ahead{border-color:var(--good);} #ghostInd.ahead b{color:#7be3b8;}
   #ghostInd.behind{border-color:#ff8a3d;} #ghostInd.behind b{color:#ffb27a;}
   .ghostRunBtn{display:block;margin:8px 0 0 auto;color:var(--signal);padding:6px 2px;}
+  #sumGhost{margin-top:10px;padding:10px 12px;border-radius:14px;background:var(--track);border:1px solid var(--lane-line);font-size:14px;text-align:center;}
+  #sumGhost.won{border-color:var(--good);color:#7be3b8;}
+  .histGhost{margin-top:8px;font-size:13px;color:var(--sub);}
