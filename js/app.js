@@ -381,6 +381,7 @@
   let ivl = null, ivlNext = null; // entreno por intervalos en curso / elegido para la próxima salida (ver INTERVALOS)
   let zoneBuf = [], zoneOut = null, zoneOutSince = 0, zoneLastSay = -1e9; // zona de ritmo durante la carrera (ver ZONA DE RITMO)
   let ghost = null, ghostNext = null; // corredor fantasma en curso / actividad elegida para la próxima salida (ver CORREDOR FANTASMA)
+  let ghostRoute = null; // ruta del fantasma para el punto en el mapa: {pts, cum (m acumulados), len} (no se guarda)
   // nombres de los bloques de intervalos: arriba porque el Historial se dibuja al abrir y los usa (ver INTERVALOS)
   const IVL_LBL = {calentamiento:'Calentamiento', suave:'Suave', fuerte:'Fuerte', serie:'Serie', descanso:'Descanso', calma:'Vuelta a la calma', extra:'Después del entreno'};
   const IVL_K = Object.keys(IVL_LBL);
@@ -810,7 +811,7 @@
     return h && Array.isArray(h.path) ? h.path : [];
   }
 
-  function drawRoute(canvas, points, color){
+  function drawRoute(canvas, points, color, ghostPt){ // ghostPt: punto del corredor fantasma (opcional)
     if(!canvas || !points || points.length < 2) {
       if(canvas){
         const ctx = canvas.getContext('2d');
@@ -830,6 +831,7 @@
     ctx.clearRect(0,0,w,h);
 
     const lats = points.map(p=>p.lat), lons = points.map(p=>p.lon);
+    if(ghostPt){ lats.push(ghostPt.lat); lons.push(ghostPt.lon); }
     const minLat = Math.min(...lats), maxLat = Math.max(...lats);
     const minLon = Math.min(...lons), maxLon = Math.max(...lons);
     const pad = 14;
@@ -860,6 +862,8 @@
 
     const [sx,sy] = toXY(points[0]);
     ctx.beginPath(); ctx.arc(sx,sy,4.5,0,Math.PI*2); ctx.fillStyle='#eef3ff'; ctx.fill();
+    if(ghostPt){ const [gx,gy] = toXY(ghostPt); ctx.beginPath(); ctx.arc(gx,gy,6,0,Math.PI*2); ctx.fillStyle='rgba(201,210,227,.75)'; ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = '#070d1f'; ctx.stroke(); }
     const [ex,ey] = toXY(points[points.length-1]);
     ctx.beginPath(); ctx.arc(ex,ey,4.5,0,Math.PI*2); ctx.fillStyle=color||'#4d9bff'; ctx.fill();
   }
@@ -898,11 +902,11 @@
       try{ renderRoute('sum', c, dv, sumPath, '#4d9bff', false); }catch(e){}
     }
   });
-  function renderRoute(key, canvas, div, points, color, follow, mode){
+  function renderRoute(key, canvas, div, points, color, follow, mode, ghostPt){
     if(!streetsAvailable(mode)){
       div.style.display = 'none';
       canvas.style.display = 'block';
-      drawRoute(canvas, points, color);
+      drawRoute(canvas, points, color, ghostPt);
       return 'linea';
     }
     canvas.style.display = 'none';
@@ -934,6 +938,12 @@
       if(!m.map.hasLayer(m.start)) m.start.addTo(m.map);
       if(!m.map.hasLayer(m.dot)) m.dot.addTo(m.map); // se agrega despues: queda encima
     }
+    // punto gris del corredor fantasma (debajo de tu punto)
+    if(ghostPt){
+      if(!m.ghost) m.ghost = L.circleMarker([ghostPt.lat, ghostPt.lon], {radius:7, color:'#070d1f', weight:2, fillColor:'#c9d2e3', fillOpacity:.75});
+      m.ghost.setLatLng([ghostPt.lat, ghostPt.lon]);
+      if(!m.map.hasLayer(m.ghost)){ m.ghost.addTo(m.map); if(m.map.hasLayer(m.dot)) m.dot.bringToFront(); }
+    } else if(m.ghost) m.ghost.remove();
     if(follow){
       if(Date.now() - m.touchedAt > 15000) m.map.panTo(ll[ll.length-1], {animate:true});
     } else if(ll.length > 1){
@@ -945,7 +955,7 @@
   }
   function resetStreetMap(key){
     const m = streetMaps[key];
-    if(m){ m.n = -1; m.centered = false; m.touchedAt = 0; m.line.setLatLngs([]); m.start.remove(); m.dot.remove(); }
+    if(m){ m.n = -1; m.centered = false; m.touchedAt = 0; m.line.setLatLngs([]); m.start.remove(); m.dot.remove(); if(m.ghost) m.ghost.remove(); }
   }
 
   // ---------- MAPA GRANDE (pantalla completa) ----------
@@ -1814,18 +1824,19 @@
   function refreshLiveMap(){
     if(!running){ liveMapWrap.style.display = 'none'; return; }
     liveMapWrap.style.display = 'block';
-    let shown;
+    let shown, gp = null;
+    try{ gp = ghostPoint(currentElapsedSec()); }catch(e){} // punto del corredor fantasma (o null)
     // Un fallo del mapa nunca debe frenar el cronometro ni el guardado
-    try{ shown = renderRoute('live', liveMapCanvas, liveStreet, path, '#4d9bff', true); }
+    try{ shown = renderRoute('live', liveMapCanvas, liveStreet, path, '#4d9bff', true, undefined, gp); }
     catch(e){ liveStreet.style.display = 'none'; liveMapCanvas.style.display = 'block';
-              drawRoute(liveMapCanvas, path, '#4d9bff'); shown = 'linea'; }
+              drawRoute(liveMapCanvas, path, '#4d9bff', gp); shown = 'linea'; }
     liveMapMode.textContent = profile.mapMode === 'linea' ? 'Ver: calles' : 'Ver: solo línea';
     if(profile.mapMode !== 'linea' && shown === 'linea'){
       liveMapNote.textContent = streetsNote();
     } else if(path.length === 0){
       liveMapNote.textContent = 'Esperando tu primera posición…';
     } else {
-      liveMapNote.textContent = '';
+      liveMapNote.textContent = gp ? 'Punto gris: tu fantasma' : '';
     }
   }
   liveMapMode.addEventListener('click', ()=>{
@@ -2270,6 +2281,7 @@
     // corredor fantasma: al retomar sigue donde iba; al empezar, el elegido (solo si es del mismo tipo)
     if(state) ghost = state.ghost ? ghostRestore(state.ghost) : null;
     else { ghost = ghostNext && !ivl && ghostType(ghostNext) === runType ? ghostStart(ghostNext) : null; ghostNext = null; }
+    ghostRoute = ghost ? ghostRouteOf(ghost.date) : null;
     renderGhostPre();
     zoneBuf = []; zoneOut = null; zoneOutSince = 0; zoneLastSay = -1e9; // zona de ritmo: se mide de nuevo
     document.getElementById('gpsTypeRow').style.display = 'none';
@@ -2418,7 +2430,7 @@
     } else { sumRunDate = null; clearCurrentRun(); } // tan corta que no se guarda
     document.getElementById('sumDiscardRow').style.display = sumRunDate ? '' : 'none';
     ivl = null; renderIvlBox(0); // el entreno terminó con la carrera
-    ghost = null; ghostTick(0); // el fantasma también
+    ghost = null; ghostRoute = null; ghostTick(0); // el fantasma también
 
     document.querySelector('#summaryOverlay h2').textContent = runSaved ? '¡Terminaste! ' + typeName(runType) : typeName(runType) + ': NO se pudo guardar (memoria llena)'; // guardada; "Descartar" la quita
     document.getElementById('gpsTypeRow').style.display = 'flex';
@@ -2880,6 +2892,24 @@
       say(msg); g.lastSay = sec; g.pass = 0;
       if(isStep) g.step = (Math.floor(totalDist / ghostStep()) + 1) * ghostStep();
     }
+  }
+  // punto en el mapa: sobre la ruta de esa actividad (la busca en el Historial por su fecha), en la misma proporción
+  // de su distancia. Solo si empezaste a menos de 200 m de donde empezó esa vez (en otra ruta no tendría sentido).
+  function ghostRouteOf(date){
+    const h = history.find(x=>x.date === date), pts = h ? routeOf(h) : [];
+    if(pts.length < 2) return null;
+    const cum = [0];
+    for(let i = 1; i < pts.length; i++) cum.push(cum[i-1] + haversine(pts[i-1].lat, pts[i-1].lon, pts[i].lat, pts[i].lon) * 1000);
+    return {pts, cum, len: cum[cum.length - 1]};
+  }
+  function ghostPoint(sec){
+    const g = ghost, r = ghostRoute;
+    if(!g || !r || !(r.len > 0) || !path.length) return null;
+    if(haversine(path[0].lat, path[0].lon, r.pts[0].lat, r.pts[0].lon) * 1000 > 200) return null;
+    const at = Math.min(1, (g.done ? g.dist : ghostDistAt(g, sec)) / g.dist) * r.len;
+    let i = 1; while(i < r.cum.length - 1 && r.cum[i] < at) i++;
+    const f = (at - r.cum[i-1]) / ((r.cum[i] - r.cum[i-1]) || 1), a = r.pts[i-1], b = r.pts[i];
+    return {lat: a.lat + (b.lat - a.lat) * f, lon: a.lon + (b.lon - a.lon) * f};
   }
   // antes de salir: el elegido y la lista (solo del mismo tipo; marca la mejor de cada distancia)
   function ghostKeepType(){ if(ghostNext && ghostType(ghostNext) !== selectedGpsType()) ghostNext = null; renderGhostPre(); }
