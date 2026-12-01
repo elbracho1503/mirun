@@ -3078,11 +3078,11 @@
   }
   let chalList = cleanChalList(LS.get('mirun_challenges', []));
   function chalTxt(p){ return typeName(p.type) + ' ' + fmtD(p.m / 1000) + ' en ' + fmtTime(p.s) + ' (' + paceTxt(p.s, p.m / 1000) + ' ' + paceU() + ')'; }
-  let chalShown = null; // el desafío que se ve para aceptar
+  let chalNew = null; // código del reto recién leído: sale UNA vez, arriba de la lista, marcado "Nuevo"
   function renderChalScreen(){
     const l = document.getElementById('chalList');
-    l.innerHTML = chalList.length ? chalList.map((x, i)=>{ const p = chalParse(x.code);
-      return `<div class="rtCard"><div class="rtName">${esc(p.name)} te reta</div><div class="hint">${esc(chalTxt(p))} · recibido el ${esc(ghostDay(x.at))}</div>
+    l.innerHTML = chalList.length ? chalList.map((x, i)=>{ const p = chalParse(x.code), nw = x.code === chalNew;
+      return `<div class="rtCard${nw ? ' chalNew' : ''}"><div class="rtName">${esc(p.name)} te reta${nw ? '<span class="tag">Nuevo</span>' : ''}</div><div class="hint">${esc(chalTxt(p))} · recibido el ${esc(ghostDay(x.at))}</div>
         <div class="btnRow"><button class="btn btn-start" data-chal-go="${i}">Aceptar</button></div>
         <button class="linkBtn rtDel" data-chal-del="${i}">Borrar</button></div>`; }).join('')
       : '<div class="hint">Todavía no has recibido desafíos. Cuando pegues un código, queda aquí.</div>';
@@ -3091,9 +3091,8 @@
     ghostChoose({date: 'desafio', type: p.type, dist: p.m / 1000, seconds: p.s, splits: [], chal: p.name});
   }
   document.getElementById('btnChalRead').addEventListener('click', ()=>{
-    const msg = document.getElementById('chalInMsg'), prev = document.getElementById('chalPreview');
+    const msg = document.getElementById('chalInMsg');
     const p = chalParse(document.getElementById('chalIn').value);
-    prev.style.display = 'none'; chalShown = null;
     if(p.error){
       msg.textContent = {formato: 'No encontré un código de MiRun. Revisa que esté completo.',
         suma: 'Ese código no cuadra: tiene un número o una letra cambiada. Pide que te lo manden otra vez.',
@@ -3102,19 +3101,15 @@
     }
     chalList = [{code: p.code, at: new Date().toISOString()}].concat(chalList.filter(x=>x.code !== p.code)).slice(0, 10);
     LS.set('mirun_challenges', chalList);
-    msg.textContent = ''; chalShown = p;
-    document.getElementById('chalPrevT').textContent = p.name + ' te reta';
-    document.getElementById('chalPrevS').textContent = chalTxt(p);
-    prev.style.display = ''; renderChalScreen();
+    msg.textContent = ''; chalNew = p.code; renderChalScreen();
   });
-  document.getElementById('btnChalGo').addEventListener('click', ()=>{ if(chalShown) chalAccept(chalShown); });
   document.getElementById('chalList').addEventListener('click', ev=>{
     const g = ev.target.closest('[data-chal-go]'), d = ev.target.closest('[data-chal-del]');
     const x = chalList[Number((g || d || {}).dataset ? (g || d).dataset.chalGo || (g || d).dataset.chalDel : -1)]; if(!x) return;
     const p = chalParse(x.code);
     if(g){ if(!p.error) chalAccept(p); return; }
     if(!confirm('¿Borrar el desafío de ' + p.name + '?')) return;
-    chalList = chalList.filter(y=>y !== x); LS.set('mirun_challenges', chalList); renderChalScreen();
+    chalList = chalList.filter(y=>y !== x); if(x.code === chalNew) chalNew = null; LS.set('mirun_challenges', chalList); renderChalScreen();
   });
 
   // ---------- RACHA Y REGISTRO DE ACTIVIDADES ----------
