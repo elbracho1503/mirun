@@ -3030,10 +3030,10 @@
   let chalRun = null; // la actividad del reto que se está armando
   const chalSheet = document.getElementById('chalSheet');
   function chalCurrent(){ return chalRun ? chalMake(ghostType(chalRun), Math.round(chalRun.dist * 1000), Math.round(chalRun.seconds), document.getElementById('chalName').value) : null; }
-  function chalShareText(code){
-    const t = ghostType(chalRun);
-    return '¡Te reto en MiRun! ' + typeName(t) + ' ' + fmtD(chalRun.dist) + ' en ' + fmtTime(Math.round(chalRun.seconds)) +
-      '. Acepta aquí: ' + chalLink(code) + ' (o en MiRun toca + → Desafío por código y pega este código: ' + code + ')';
+  function chalShareText(code){ // mensaje ordenado, con saltos de línea; el nombre es el que va en el código
+    const p = chalParse(code), t = ghostType(chalRun);
+    return '🏃 ¡' + (p.name || 'Amigo') + ' te reta en MiRun!\n' + typeName(t) + ' ' + fmtD(chalRun.dist) + ' en ' + fmtTime(Math.round(chalRun.seconds)) +
+      '\n\nAcepta aquí 👉 ' + chalLink(code) + '\n\nCódigo: ' + code;
   }
   // enlace que abre la app con el reto: mirun.html?reto=CÓDIGO (la misma dirección donde está la app)
   function chalLink(code){ try{ return new URL('mirun.html?reto=' + encodeURIComponent(code), location.href).href; }catch(e){ return ''; } }
