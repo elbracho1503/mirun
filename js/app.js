@@ -2824,7 +2824,9 @@
   // (el resultado final siempre se dice). No habla encima de la zona de ritmo (5 s de separación).
   const GHOST_TYPES = ['correr', 'caminar', 'bici'];
   function ghostType(h){ return h && h.type ? h.type : 'correr'; }
-  function ghostOk(h){ return h && !h.manual && h.dist > 0.05 && h.seconds > 0 && routeOf(h).length > 1; } // con GPS
+  // con GPS (no a mano), aunque ya no tenga mapa ("Liberar espacio"): entonces va sin el punto gris. Lista escrita aquí
+  // (no GHOST_TYPES): el Historial la usa al abrir, antes de esta sección
+  function ghostOk(h){ return !!h && !h.manual && ['correr', 'caminar', 'bici'].includes(ghostType(h)) && h.dist > 0.05 && h.seconds > 0; }
   function ghostKnots(h){ // [tiempo, distancia] acumulados al final de cada km
     const k = [[0, 0]]; let t = 0, d = 0;
     for(const s of Array.isArray(h.splits) ? h.splits : []){
