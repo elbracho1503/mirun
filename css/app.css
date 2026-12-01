@@ -885,6 +885,12 @@
   /* ==== ZONA DE RITMO ==== */
   .zoneRow{width:100%;text-align:left;}
   .zoneRow label{margin-top:2px;}
+  /* GPS antes de salir: la zona va plegada como "+ Zona de ritmo (opcional)" y se abre al tocarla */
+  details.zoneRow{margin-top:12px;}
+  details.zoneRow summary{list-style:none;cursor:pointer;padding:10px 2px;color:var(--signal);font-weight:600;font-size:15px;}
+  details.zoneRow summary::-webkit-details-marker{display:none;}
+  details.zoneRow[open] summary{color:var(--text);}
+  details.zoneRow .zoneIn{margin-top:8px;}
   .zoneIn{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;}
   .zoneIn input{margin:0;text-align:center;}
   .zoneIn span{color:var(--sub);}

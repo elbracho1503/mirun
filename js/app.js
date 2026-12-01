@@ -419,6 +419,7 @@
     if(tab==='desafio') renderChalScreen();
     if(tab==='profile') renderSpace();
     if(tab==='run'){ const rp = document.getElementById('runPhrase'); if(rp) rp.textContent = dailyPhrase('correr');
+      const zr = document.getElementById('zoneRun'); if(zr) zr.open = false; // la zona de ritmo vuelve plegada (es opcional)
       if(profile.mapMode !== 'linea' && navigator.onLine) loadLeaflet(); }
   }
   document.querySelectorAll('.tabBtn').forEach(btn=>{
@@ -2772,6 +2773,7 @@
   function zoneTxt(z){ return z ? [fmtPace(toPace(z.lo)), fmtPace(toPace(z.hi))] : ['', '']; }
   function renderZoneForms(){
     const [a, b] = zoneTxt(goal.zone);
+    renderZoneSum(); // GPS: el título plegado dice si hay zona (así se sabe que avisará) o que es opcional
     ['zoneRun', 'zoneGoal'].forEach(p=>{ document.getElementById(p + 'A').value = a; document.getElementById(p + 'B').value = b;
       document.getElementById(p + 'Msg').textContent = ''; });
   }
@@ -2789,6 +2791,9 @@
     if(hi - lo < 5) return {error: 'Deja al menos 5 segundos de diferencia entre los dos ritmos.'};
     return {zone: {lo, hi}};
   }
+  document.getElementById('zoneRun').addEventListener('toggle', renderZoneSum);
+  function renderZoneSum(){ const [a, b] = zoneTxt(goal.zone), open = document.getElementById('zoneRun').open;
+    document.getElementById('zoneRunSum').textContent = (open ? '− ' : '+ ') + (goal.zone ? 'Zona de ritmo: ' + a + ' a ' + b + ' ' + paceU() : 'Zona de ritmo (opcional)'); }
   // en el GPS antes de salir: se guarda en las metas al cambiar
   document.getElementById('zoneRun').addEventListener('change', ()=>{
     const r = readZone('zoneRun'), m = document.getElementById('zoneRunMsg');
