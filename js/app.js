@@ -3033,8 +3033,10 @@
   function chalShareText(code){
     const t = ghostType(chalRun);
     return '¡Te reto en MiRun! ' + typeName(t) + ' ' + fmtD(chalRun.dist) + ' en ' + fmtTime(Math.round(chalRun.seconds)) +
-      '. En MiRun toca + → Desafío por código y pega este código: ' + code;
+      '. Acepta aquí: ' + chalLink(code) + ' (o en MiRun toca + → Desafío por código y pega este código: ' + code + ')';
   }
+  // enlace que abre la app con el reto: mirun.html?reto=CÓDIGO (la misma dirección donde está la app)
+  function chalLink(code){ try{ return new URL('mirun.html?reto=' + encodeURIComponent(code), location.href).href; }catch(e){ return ''; } }
   function renderChalSheet(){ document.getElementById('chalCode').textContent = chalCurrent() || ''; }
   function openChal(h){
     if(!chalOk(h)) return;
@@ -4317,6 +4319,19 @@
     });
     wel.classList.add('show');
     mascotReact(wel.querySelector('.welImg'), 'mWave'); // la mascota saluda
+  })();
+
+  // ---------- ENLACE DEL DESAFÍO (mirun.html?reto=CÓDIGO) ----------
+  // Al abrir la app con ?reto= va directo a Desafío por código con ese reto leído (o el aviso de siempre si no es válido).
+  // El parámetro se quita de la dirección para que no se repita al recargar. Va al final: corre después de todo lo de abrir.
+  (function(){
+    let reto = null;
+    try{ reto = new URLSearchParams(location.search).get('reto'); }catch(e){}
+    if(reto === null) return;
+    try{ const u = new URL(location.href); u.searchParams.delete('reto'); window.history.replaceState(null, '', u.pathname + u.search + u.hash); }catch(e){}
+    showTab('desafio');
+    document.getElementById('chalIn').value = String(reto).slice(0, 200);
+    document.getElementById('btnChalRead').click();
   })();
 
 })();
