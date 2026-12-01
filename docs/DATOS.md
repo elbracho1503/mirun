@@ -9,7 +9,7 @@ Todo se lee/escribe con `LS.get` / `LS.set` (sección `// ---------- STORAGE`).
 | `mirun_body` | Array de mediciones | `date` (`AAAA-MM-DD`, una por día) |
 | `mirun_profile` | Objeto | — |
 | `mirun_goal` | Objeto | — |
-| `mirun_current` | Objeto o ausente | Actividad GPS en curso; se borra al terminar o con "Borrarla" (pide confirmación), nunca sola. Desde 2026-11-18: si es de hace más de 6 h se avisa y, sin pausa, el rato con la app cerrada no cuenta (al seguir o al guardarla así). Desde 2026-11-18 agrega la pausa automática: `autoPaused`, `pauseAt`, `pauseStartedAt`, `autoPausedMs`, `autoPauses`, `autoAsked` (ya preguntó a los 10 min en esta pausa). Desde 2026-11-05 agrega `lastVoiceMi` y `lastVoiceTime` (aviso por voz en millas; si faltan se calculan) |
+| `mirun_current` | Objeto o ausente | Actividad GPS en curso; se borra al terminar o con "Borrarla" (pide confirmación), nunca sola. Desde 2026-11-18: si es de hace más de 6 h se avisa y, sin pausa, el rato con la app cerrada no cuenta (al seguir o al guardarla así). Desde 2026-11-18 agrega la pausa automática: `autoPaused`, `pauseAt`, `pauseStartedAt`, `autoPausedMs`, `autoPauses`, `autoAsked` (ya preguntó a los 10 min en esta pausa). Desde 2026-11-05 agrega `lastVoiceMi` y `lastVoiceTime` (aviso por voz en millas; si faltan se calculan). Desde 2026-11-30 agrega `ghost` (corredor fantasma en curso o null, ver abajo) |
 | `mirun_schema` | Número | Versión del formato de datos (hoy 5) |
 | `mirun_lastBackup` | Texto ISO | Fecha de la última copia exportada (para el recordatorio) |
 | `mirun_photo` | Texto (data URL JPEG 256 px, ~30 KB) | Foto de perfil (v5). Va en la copia de seguridad |
@@ -67,6 +67,12 @@ Todo se lee/escribe con `LS.get` / `LS.set` (sección `// ---------- STORAGE`).
 - **Actividades con GPS y pausa automática** (desde 2026-11-18): `seconds` es el tiempo EN MOVIMIENTO (sin pausas manuales ni
   automáticas); si hubo pausas automáticas se agregan `autoPausedSeconds` (tiempo quieta descontado) y `autoPauses` (cuántas).
   Las actividades anteriores no cambian. Editar una actividad no toca `autoPausedSeconds`. La importación acepta los dos campos.
+- **Corredor fantasma** (desde 2026-11-30): una actividad con GPS hecha contra una anterior agrega
+  `ghost: {date, dist, gsec, msec?}`: `date` = fecha (identificador) de la actividad fantasma, `dist` = su distancia (km),
+  `gsec` = su tiempo (s), `msec` = tu tiempo al llegar a esa distancia (sin campo = no llegaste). Editar no lo toca.
+  La importación lo acepta solo con números válidos (un `msec` inválido se quita; un `ghost` inválido se descarta).
+  Durante la carrera, `mirun_current.ghost` = `{date, type, dist, sec, knots: [[s, km], ...], step, sign, pass, lastSay, done}`
+  para seguir donde iba si se cierra la app (la ruta para el punto del mapa se busca en el historial; no se copia).
 - Guardar un `peso` también actualiza `profile.weight`.
 - Escrito en lb, el `peso` nuevo se guarda en kg redondeado a 2 decimales (desde 2026-11-05; lo ya guardado no cambia).
 
