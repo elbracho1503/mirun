@@ -2219,8 +2219,8 @@
   }
 
   // ---------- MODO BOLSILLO ----------
-  // Durante una actividad GPS, tapa la pantalla para que nada se toque por error (la pantalla sigue
-  // encendida y se ve debajo). Se desbloquea manteniendo presionado el candado 1,5 s.
+  // Durante una actividad GPS, una capa oscura tapa TODA la pantalla para que nada se toque por error (la pantalla
+  // sigue encendida y el GPS sigue). Se desbloquea manteniendo presionado el candado 1,5 s.
   const lockOv = document.getElementById('lockOverlay'), lockRing = document.getElementById('lockRing');
   let lockTimer = null;
   document.getElementById('btnLock').addEventListener('click', ()=>{ lockOv.classList.add('show'); });

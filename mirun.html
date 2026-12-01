@@ -757,11 +757,11 @@
   </div>
 </div>
 
-<div id="lockOverlay">
+<div id="lockOverlay" role="dialog" aria-modal="true" aria-label="Pantalla bloqueada">
   <div class="lockBox">
     <div class="lockRing" id="lockRing">
-      <svg class="ring" viewBox="0 0 80 80"><circle cx="40" cy="40" r="36"/></svg>
-      <svg class="padlock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+      <svg class="lockArc" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="36"/></svg>
+      <svg class="padlock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
     </div>
     <div class="lockTitle">Pantalla bloqueada</div>
     <div class="lockHint">Mantén presionado el candado para desbloquear</div>
