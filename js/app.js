@@ -382,6 +382,9 @@
   let zoneBuf = [], zoneOut = null, zoneOutSince = 0, zoneLastSay = -1e9; // zona de ritmo durante la carrera (ver ZONA DE RITMO)
   let ghost = null, ghostNext = null; // corredor fantasma en curso / actividad elegida para la próxima salida (ver CORREDOR FANTASMA)
   let ghostRoute = null; // ruta del fantasma para el punto en el mapa: {pts, cum (m acumulados), len} (no se guarda)
+  // desafío por código: letra de cada tipo y ritmos posibles (s por km). Arriba: el Historial los usa al abrir (ver DESAFÍO POR CÓDIGO)
+  const CHAL_T = {correr: 'C', caminar: 'A', bici: 'B'};
+  const CHAL_PACE = {correr: [150, 1200], caminar: [360, 2400], bici: [60, 600]};
   // nombres de los bloques de intervalos: arriba porque el Historial se dibuja al abrir y los usa (ver INTERVALOS)
   const IVL_LBL = {calentamiento:'Calentamiento', suave:'Suave', fuerte:'Fuerte', serie:'Serie', descanso:'Descanso', calma:'Vuelta a la calma', extra:'Después del entreno'};
   const IVL_K = Object.keys(IVL_LBL);
@@ -1112,6 +1115,11 @@
     const d = new Date(h.date);
     openBigMap(routeOf(h), actInfo(h.type).n + ' · ' + d.toLocaleDateString('es-ES', {day:'numeric', month:'short'}));
   });
+  // "Retar a un amigo": hoja con el código de esa actividad (ver DESAFÍO POR CÓDIGO)
+  document.getElementById('histList').addEventListener('click', ev=>{
+    const b = ev.target.closest('[data-chal]'); if(!b) return;
+    const h = history.find(x=>x.date === decodeURIComponent(b.dataset.chal)); if(h) openChal(h);
+  });
   // "Correr contra esta": la actividad queda elegida como fantasma en la pantalla del GPS (ver CORREDOR FANTASMA)
   document.getElementById('histList').addEventListener('click', ev=>{
     const b = ev.target.closest('[data-ghost-run]'); if(!b) return;
@@ -1162,7 +1170,7 @@
           ${h.ghost ? `<div class="histGhost">${esc(ghostSummary(h.ghost))}</div>` : ''}
           ${hasRoute ? `<div class="mini-route" data-map="${encodeURIComponent(h.date)}"><canvas id="hist-route-${ri}" data-ri="${ri}"></canvas>
             <button class="mapBigBtn" aria-label="Ver mapa a pantalla completa">Ver mapa</button></div>` : ''}
-          ${ghostOk(h) ? `<button class="linkBtn ghostRunBtn" data-ghost-run="${encodeURIComponent(h.date)}">Correr contra esta</button>` : ''}
+          ${ghostOk(h) ? `<div class="histGhostBtns">${chalOk(h) ? `<button class="linkBtn ghostRunBtn" data-chal="${encodeURIComponent(h.date)}">Retar a un amigo</button>` : ''}<button class="linkBtn ghostRunBtn" data-ghost-run="${encodeURIComponent(h.date)}">Correr contra esta</button></div>` : ''}
         </div>`;
       }
       // pasos: un solo aviso si falta la estatura y hay caminatas o carreras con distancia
@@ -2455,6 +2463,8 @@
     const sg = document.getElementById('sumGhost'); // contra el corredor fantasma
     sg.style.display = ghostInfo ? '' : 'none'; sg.textContent = ghostInfo ? ghostSummary(ghostInfo) : '';
     sg.className = ghostInfo && ghostInfo.msec !== undefined && ghostInfo.gsec - ghostInfo.msec >= 0 ? 'won' : '';
+    const sumRun = sumRunDate ? history.find(x=>x.date === sumRunDate) : null; // "Retar a un amigo" con esta actividad
+    document.getElementById('sumChalRow').style.display = sumRun && chalOk(sumRun) ? '' : 'none';
 
     const sumMapWrap = document.getElementById('sumMapWrap');
     sumPath = [];
@@ -2974,6 +2984,77 @@
     ghostChoose(h); document.getElementById('ghostList').style.display = 'none';
   });
   document.getElementById('btnGhostPreDel').addEventListener('click', ()=>{ ghostNext = null; renderGhostPre(); });
+
+  // ---------- DESAFÍO POR CÓDIGO ----------
+  // Código de texto que se comparte: MIRUN1-T-metros-segundos-Nombre-CC. T = C correr, A caminar, B bici; Nombre = solo
+  // letras, hasta 15 (por defecto el del Perfil; "Amigo" si no hay); CC = 2 caracteres de comprobación (detecta un número o
+  // letra cambiada). NUNCA lleva ruta, ubicación ni fecha. Al leerlo: formato exacto, comprobación y valores posibles; si
+  // algo falla no se guarda nada. Nada del código se ejecuta y el nombre se muestra siempre como texto.
+  // (CHAL_T y CHAL_PACE están arriba, junto a let history: el Historial usa chalOk al abrir)
+  function chalName(t){ return String(t || '').replace(/[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ]/g, '').slice(0, 15); }
+  function chalSum(body){ let h = 7; for(const ch of body.toUpperCase()) h = (h * 31 + ch.codePointAt(0)) % 1296; return h.toString(36).toUpperCase().padStart(2, '0'); }
+  function chalValid(type, m, s){ // valores posibles: 100 m a 100 km, 1 min a 12 h y un ritmo de ese tipo
+    const p = CHAL_PACE[type]; if(!p || !Number.isInteger(m) || !Number.isInteger(s)) return false;
+    if(m < 100 || m > 100000 || s < 60 || s > 43200) return false;
+    const pace = s / (m / 1000); return pace >= p[0] && pace <= p[1];
+  }
+  function chalMake(type, m, s, name){
+    if(!chalValid(type, m, s)) return null;
+    const body = 'MIRUN1-' + CHAL_T[type] + '-' + m + '-' + s + '-' + (chalName(name) || 'Amigo');
+    return body + '-' + chalSum(body);
+  }
+  // lee un código (o un mensaje que lo trae): {type, m, s, name, code} o {error: 'formato' | 'suma' | 'valores'}
+  function chalParse(text){
+    try{
+      const x = String(text || '').slice(0, 2000).match(/MIRUN1-([CAB])-(\d{3,6})-(\d{2,5})-([A-Za-zÁÉÍÓÚÜÑáéíóúüñ]{1,15})-([0-9A-Za-z]{2})(?![0-9A-Za-z])/i);
+      if(!x) return {error: 'formato'};
+      const type = Object.keys(CHAL_T).find(k=>CHAL_T[k] === x[1].toUpperCase()), m = Number(x[2]), s = Number(x[3]), name = x[4];
+      const body = 'MIRUN1-' + CHAL_T[type] + '-' + m + '-' + s + '-' + name;
+      if(String(m) !== x[2] || String(s) !== x[3] || chalSum(body) !== x[5].toUpperCase()) return {error: 'suma'};
+      if(!chalValid(type, m, s)) return {error: 'valores'};
+      return {type, m, s, name, code: body + '-' + chalSum(body)};
+    }catch(e){ return {error: 'formato'}; }
+  }
+  function chalOk(h){ return ghostOk(h) && chalValid(ghostType(h), Math.round(h.dist * 1000), Math.round(h.seconds)); }
+  // hoja "Retar a un amigo"
+  let chalRun = null; // la actividad del reto que se está armando
+  const chalSheet = document.getElementById('chalSheet');
+  function chalCurrent(){ return chalRun ? chalMake(ghostType(chalRun), Math.round(chalRun.dist * 1000), Math.round(chalRun.seconds), document.getElementById('chalName').value) : null; }
+  function chalShareText(code){
+    const t = ghostType(chalRun);
+    return '¡Te reto en MiRun! ' + typeName(t) + ' ' + fmtD(chalRun.dist) + ' en ' + fmtTime(Math.round(chalRun.seconds)) +
+      '. En MiRun toca + → Desafío por código y pega este código: ' + code;
+  }
+  function renderChalSheet(){ document.getElementById('chalCode').textContent = chalCurrent() || ''; }
+  function openChal(h){
+    if(!chalOk(h)) return;
+    chalRun = h;
+    document.getElementById('chalWhat').textContent = typeName(ghostType(h)) + ' · ' + fmtD(h.dist) + ' en ' + fmtTime(Math.round(h.seconds)) + ' (' + paceTxt(h.seconds, h.dist) + ' ' + paceU() + ')';
+    document.getElementById('chalName').value = chalName(profile.name);
+    document.getElementById('chalMsg').textContent = '';
+    renderChalSheet(); chalSheet.classList.add('show');
+  }
+  function closeChal(){ chalSheet.classList.remove('show'); chalRun = null; }
+  document.getElementById('chalName').addEventListener('input', ev=>{
+    const c = chalName(ev.target.value); if(c !== ev.target.value) ev.target.value = c; // solo letras
+    renderChalSheet();
+  });
+  function chalNote(t){ document.getElementById('chalMsg').textContent = t; }
+  function chalCopy(code){
+    const fail = ()=>chalNote('No se pudo copiar solo: mantén presionado el código y elige Copiar.');
+    try{ navigator.clipboard.writeText(code).then(()=>chalNote('Código copiado. Pégalo en un mensaje para tu amigo.'), fail); }catch(e){ fail(); }
+  }
+  document.getElementById('btnChalCopy').addEventListener('click', ()=>{ const c = chalCurrent(); if(c) chalCopy(c); });
+  document.getElementById('btnChalShare').addEventListener('click', ()=>{
+    const c = chalCurrent(); if(!c) return;
+    if(navigator.share){ navigator.share({text: chalShareText(c)}).catch(()=>{}); } // si cancela, no pasa nada
+    else chalCopy(chalShareText(c));
+  });
+  document.getElementById('btnChalClose').addEventListener('click', closeChal);
+  chalSheet.addEventListener('click', ev=>{ if(ev.target === chalSheet) closeChal(); });
+  document.getElementById('btnSumChal').addEventListener('click', ()=>{
+    const h = sumRunDate ? history.find(x=>x.date === sumRunDate) : null; if(h) openChal(h);
+  });
 
   // ---------- RACHA Y REGISTRO DE ACTIVIDADES ----------
   // fecha local AAAA-MM-DD de un Date

@@ -611,6 +611,7 @@
     </div>
 
     <!-- la carrera ya quedó guardada al terminar: "Guardar" solo cierra; "Descartar" la borra (con confirmación) -->
+    <div class="btnRow" id="sumChalRow" style="display:none;"><button class="btn btn-ghost" id="btnSumChal">Retar a un amigo</button></div>
     <div class="btnRow"><button class="btn btn-start" id="btnCloseSummary">Guardar</button></div>
     <div class="btnRow" id="sumDiscardRow" style="margin-top:10px;"><button class="btn btn-ghost" id="btnSumDiscard">Descartar</button></div>
   </div>
@@ -655,6 +656,21 @@
     <button class="sheetOpt" data-plus="rutina"><span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.596 12.768a2 2 0 1 0 2.829-2.829l-1.768-1.767a2 2 0 0 0 2.828-2.829l-2.828-2.828a2 2 0 0 0-2.829 2.828l-1.767-1.768a2 2 0 1 0-2.829 2.829z"/><path d="m2.5 21.5 1.4-1.4"/><path d="m20.1 3.9 1.4-1.4"/><path d="M5.343 21.485a2 2 0 1 0 2.829-2.828l1.767 1.768a2 2 0 1 0 2.829-2.829l-6.364-6.364a2 2 0 1 0-2.829 2.829l1.768 1.767a2 2 0 0 0-2.828 2.829z"/><path d="m9.6 14.4 4.8-4.8"/></svg></span>Mi rutina de fuerza<small>Tus ejercicios, con series y repeticiones o segundos</small></button>
     <button class="sheetOpt" data-plus="manual"><span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 21h8"/><path d="m15 5 4 4"/><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/></svg></span>Registrar otra actividad<small>Gimnasio, natación, baile, yoga…</small></button>
     <button class="sheetOpt" data-plus="carrera"><span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/></svg></span>Carrera sin GPS<small>Caminadora o una carrera que no registraste. Cuenta para tus récords</small></button>
+  </div>
+</div>
+
+<!-- Retar a un amigo: código con tipo, distancia, tiempo y nombre; nunca ruta ni ubicación (DESAFÍO POR CÓDIGO en js/app.js) -->
+<div id="chalSheet" role="dialog" aria-modal="true" aria-labelledby="chalSheetT">
+  <div class="sheet">
+    <div class="sheetTitle" id="chalSheetT">Retar a un amigo</div>
+    <div class="hint" id="chalWhat"></div>
+    <label for="chalName">Tu nombre en el reto</label>
+    <input type="text" id="chalName" maxlength="15" autocomplete="off" spellcheck="false">
+    <div class="hint">Solo letras, hasta 15. El código lleva solo el tipo, la distancia, el tiempo y este nombre: nunca tu ruta ni dónde estás.</div>
+    <div class="chalCode" id="chalCode"></div>
+    <div class="hint" id="chalMsg"></div>
+    <div class="btnRow"><button class="btn btn-start" id="btnChalShare">Compartir</button><button class="btn btn-ghost" id="btnChalCopy">Copiar</button></div>
+    <div class="btnRow"><button class="btn btn-ghost" id="btnChalClose">Cerrar</button></div>
   </div>
 </div>
 

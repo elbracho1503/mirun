@@ -911,3 +911,14 @@
   #sumGhost{margin-top:10px;padding:10px 12px;border-radius:14px;background:var(--track);border:1px solid var(--lane-line);font-size:14px;text-align:center;}
   #sumGhost.won{border-color:var(--good);color:#7be3b8;}
   .histGhost{margin-top:8px;font-size:13px;color:var(--sub);}
+
+  /* ==== DESAFÍO POR CÓDIGO ==== */
+  #chalSheet{position:fixed;inset:0;background:rgba(3,7,18,.75);display:none;align-items:flex-end;justify-content:center;z-index:110;}
+  #chalSheet.show{display:flex;}
+  #chalSheet .sheet{width:100%;max-width:480px;background:var(--track);border-radius:24px 24px 0 0;border:1px solid var(--lane-line);
+    padding:18px 16px calc(20px + env(safe-area-inset-bottom));}
+  #chalSheet .sheetTitle{font-size:19px;}
+  .chalCode{margin-top:12px;padding:12px;border-radius:14px;background:var(--track2);border:1px dashed var(--lane-line);font:700 15px/1.4 ui-monospace,Menlo,Consolas,monospace;
+    text-align:center;word-break:break-all;user-select:all;-webkit-user-select:all;}
+  .histGhostBtns{display:flex;justify-content:flex-end;gap:16px;flex-wrap:wrap;}
+  .histGhostBtns .ghostRunBtn{margin:8px 0 0;}
