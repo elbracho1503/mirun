@@ -380,6 +380,7 @@
   let history = LS.get('mirun_history', []);
   let ivl = null, ivlNext = null; // entreno por intervalos en curso / elegido para la próxima salida (ver INTERVALOS)
   let zoneBuf = [], zoneOut = null, zoneOutSince = 0, zoneLastSay = -1e9; // zona de ritmo durante la carrera (ver ZONA DE RITMO)
+  let ghost = null, ghostNext = null; // corredor fantasma en curso / actividad elegida para la próxima salida (ver CORREDOR FANTASMA)
   // nombres de los bloques de intervalos: arriba porque el Historial se dibuja al abrir y los usa (ver INTERVALOS)
   const IVL_LBL = {calentamiento:'Calentamiento', suave:'Suave', fuerte:'Fuerte', serie:'Serie', descanso:'Descanso', calma:'Vuelta a la calma', extra:'Después del entreno'};
   const IVL_K = Object.keys(IVL_LBL);
@@ -447,6 +448,7 @@
     } else {
       document.querySelectorAll('#gpsTypeRow .chip').forEach(c=>c.classList.toggle('on', c.dataset.gtype === o.dataset.plus));
       ivlNext = null; renderIvlPre(); // correr, caminar o bici normal: sin el entreno por intervalos elegido antes
+      ghostKeepType(); // el fantasma elegido sigue solo si es del mismo tipo
       showTab('run');
     }
   });
@@ -1100,6 +1102,11 @@
     const d = new Date(h.date);
     openBigMap(routeOf(h), actInfo(h.type).n + ' · ' + d.toLocaleDateString('es-ES', {day:'numeric', month:'short'}));
   });
+  // "Correr contra esta": la actividad queda elegida como fantasma en la pantalla del GPS (ver CORREDOR FANTASMA)
+  document.getElementById('histList').addEventListener('click', ev=>{
+    const b = ev.target.closest('[data-ghost-run]'); if(!b) return;
+    const h = history.find(x=>x.date === decodeURIComponent(b.dataset.ghostRun)); if(h) ghostChoose(h);
+  });
   let histWeeks = 4, histIO = null; // semanas con actividad que se ven en el Historial (crece con "Ver más")
   function renderHistory(){
     const list = document.getElementById('histList');
@@ -1144,6 +1151,7 @@
           ${ivlDetail(h.intervals)}
           ${hasRoute ? `<div class="mini-route" data-map="${encodeURIComponent(h.date)}"><canvas id="hist-route-${ri}" data-ri="${ri}"></canvas>
             <button class="mapBigBtn" aria-label="Ver mapa a pantalla completa">Ver mapa</button></div>` : ''}
+          ${ghostOk(h) ? `<button class="linkBtn ghostRunBtn" data-ghost-run="${encodeURIComponent(h.date)}">Correr contra esta</button>` : ''}
         </div>`;
       }
       // pasos: un solo aviso si falta la estatura y hay caminatas o carreras con distancia
@@ -1960,6 +1968,7 @@
       lastSplitDist, lastSplitTime, lastVoiceMi, lastVoiceTime,
       autoPaused, pauseAt, pauseStartedAt, autoPausedMs, autoPauses, autoAsked, // pausa automática (se agregan)
       ivl, // entreno por intervalos en curso (o null)
+      ghost, // corredor fantasma en curso (o null)
       savedAt: Date.now()
     }, mode || 'once');
   }
@@ -2026,6 +2035,7 @@
     checkSplit(sec);
     ivlTick(sec);
     zoneTick(sec);
+    ghostTick(sec);
 
     const alertEl = document.getElementById('paceAlert'); // con zona de ritmo (goal.zone) no se muestra: un solo aviso de ritmo
     if(runType==='correr' && !goal.zone && goal.paceMin!=null && paceMinPerKm>0){
@@ -2257,6 +2267,10 @@
     else { ivl = ivlNext ? ivlStart(ivlNext) : null; ivlNext = null; }
     if(ivl) runType = 'correr';
     renderIvlPre();
+    // corredor fantasma: al retomar sigue donde iba; al empezar, el elegido (solo si es del mismo tipo)
+    if(state) ghost = state.ghost ? ghostRestore(state.ghost) : null;
+    else { ghost = ghostNext && !ivl && ghostType(ghostNext) === runType ? ghostStart(ghostNext) : null; ghostNext = null; }
+    renderGhostPre();
     zoneBuf = []; zoneOut = null; zoneOutSince = 0; zoneLastSay = -1e9; // zona de ritmo: se mide de nuevo
     document.getElementById('gpsTypeRow').style.display = 'none';
     path = state ? (state.path || []) : [];
@@ -2404,6 +2418,7 @@
     } else { sumRunDate = null; clearCurrentRun(); } // tan corta que no se guarda
     document.getElementById('sumDiscardRow').style.display = sumRunDate ? '' : 'none';
     ivl = null; renderIvlBox(0); // el entreno terminó con la carrera
+    ghost = null; ghostTick(0); // el fantasma también
 
     document.querySelector('#summaryOverlay h2').textContent = runSaved ? '¡Terminaste! ' + typeName(runType) : typeName(runType) + ': NO se pudo guardar (memoria llena)'; // guardada; "Descartar" la quita
     document.getElementById('gpsTypeRow').style.display = 'flex';
@@ -2595,7 +2610,7 @@
   // "Empezar": el entreno queda elegido en la pantalla del GPS (siempre como correr); se arranca con "Empezar" de allá
   function ivlChoose(p){
     if(running){ showTab('run'); return; }
-    ivlNext = p;
+    ivlNext = p; ghostNext = null; renderGhostPre(); // intervalos y fantasma no van juntos
     document.querySelectorAll('#gpsTypeRow .chip').forEach(c=>c.classList.toggle('on', c.dataset.gtype === 'correr'));
     showTab('run'); renderIvlPre();
   }
@@ -2773,11 +2788,144 @@
     document.getElementById('zoneNow').textContent = (p !== null ? 'Ritmo ' + fmtPace(toPace(p)) + ' · ' : '') + 'zona ' + a + '–' + b + ' ' + paceU();
     if(st === 'fast' || st === 'slow'){
       if(zoneOut !== st){ zoneOut = st; zoneOutSince = sec; }
-      if(sec - zoneOutSince >= 20 && sec - zoneLastSay >= 60){
+      if(sec - zoneOutSince >= 20 && sec - zoneLastSay >= 60 && !(ghost && sec - ghost.lastSay < 5)){ // no encima del fantasma
         say(st === 'fast' ? 'Vas muy rápido, baja un poco.' : 'Vas lento, sube el ritmo.'); zoneLastSay = sec;
       }
     } else zoneOut = null;
   }
+
+  // ---------- CORREDOR FANTASMA ----------
+  // Correr (caminar, bici) contra una actividad propia anterior con GPS del mismo tipo. Solo datos del teléfono.
+  // El fantasma hace cada km al ritmo real de ese día (splits); si no los tiene (editada), a su ritmo promedio.
+  // Avanza con el tiempo EN MOVIMIENTO: si pausas, también se detiene. ghost = {date, type, dist (km), sec,
+  // knots: [[s, km], ...], step (próximo aviso, km), sign (-1, 0, 1), pass (aviso de "te pasó" pendiente), lastSay (s), done: {msec, diff} al llegar a su
+  // distancia (diff > 0 = le ganaste)}. Va dentro de mirun_current: si se cierra la app, sigue donde iba.
+  // Voz: la diferencia cada 500 m (1/4 de milla en millas) y al pasarlo o que te pase; máx. un aviso por minuto
+  // (el resultado final siempre se dice). No habla encima de la zona de ritmo (5 s de separación).
+  const GHOST_TYPES = ['correr', 'caminar', 'bici'];
+  function ghostType(h){ return h && h.type ? h.type : 'correr'; }
+  function ghostOk(h){ return h && !h.manual && h.dist > 0.05 && h.seconds > 0 && routeOf(h).length > 1; } // con GPS
+  function ghostKnots(h){ // [tiempo, distancia] acumulados al final de cada km
+    const k = [[0, 0]]; let t = 0, d = 0;
+    for(const s of Array.isArray(h.splits) ? h.splits : []){
+      const sd = s.partial ? Number(s.km) : 1;
+      if(!(s.seconds > 0) || !(sd > 0)) return [[0, 0], [h.seconds, h.dist]];
+      t += Number(s.seconds); d += sd; k.push([t, d]);
+    }
+    if(k.length < 2 || Math.abs(t - h.seconds) > 5 || Math.abs(d - h.dist) > 0.05) return [[0, 0], [h.seconds, h.dist]];
+    k[k.length - 1] = [h.seconds, h.dist]; // termina exacto en su tiempo y distancia
+    return k;
+  }
+  function ghostDistAt(g, t){ // km del fantasma a los t segundos en movimiento
+    const k = g.knots;
+    for(let i = 1; i < k.length; i++) if(t <= k[i][0]) return k[i-1][1] + (k[i][1] - k[i-1][1]) * (t - k[i-1][0]) / ((k[i][0] - k[i-1][0]) || 1);
+    return g.dist;
+  }
+  function ghostStep(){ return imp() ? KM_MI / 4 : 0.5; }
+  function ghostStart(h){
+    return {date: h.date, type: ghostType(h), dist: h.dist, sec: h.seconds, knots: ghostKnots(h), step: ghostStep(), sign: 0, pass: 0, lastSay: -1e9, done: null};
+  }
+  function ghostRestore(st){ // fantasma guardado en mirun_current (al retomar); si algo no cuadra, sin fantasma
+    if(!st || typeof st.date !== 'string' || !GHOST_TYPES.includes(st.type) || !(st.dist > 0) || !(st.sec > 0) || !Array.isArray(st.knots)) return null;
+    const knots = st.knots.filter(p=>Array.isArray(p) && isFinite(p[0]) && isFinite(p[1])).map(p=>[Number(p[0]), Number(p[1])]);
+    if(knots.length < 2 || knots.some((p, i)=>i && p[0] < knots[i-1][0])) return null;
+    return {date: st.date.slice(0, 40), type: st.type, dist: Number(st.dist), sec: Number(st.sec), knots,
+      step: Number(st.step) || ghostStep(), sign: [1, -1].includes(st.sign) ? st.sign : 0, pass: [1, -1].includes(st.pass) ? st.pass : 0, lastSay: isFinite(st.lastSay) ? Number(st.lastSay) : -1e9,
+      done: st.done && isFinite(st.done.msec) && isFinite(st.done.diff) ? {msec: Number(st.done.msec), diff: Number(st.done.diff)} : null};
+  }
+  function ghostDay(d){ return new Date(d).toLocaleDateString('es-ES', {day: 'numeric', month: 'short'}).replace('.', ''); }
+  function ghostM(m, spoken){ // metros (o yardas en millas) para la pantalla o la voz
+    const v = Math.round(imp() ? m * 1.09361 : m);
+    return v + (spoken ? (imp() ? ' yardas' : ' metros') : (imp() ? ' yd' : ' m'));
+  }
+  function ghostSecs(s, spoken){
+    s = Math.abs(Math.round(s)); const m = Math.floor(s / 60), r = s % 60;
+    if(!spoken) return m ? m + ':' + String(r).padStart(2, '0') + ' min' : r + ' s';
+    return (m ? m + (m === 1 ? ' minuto' : ' minutos') + (r ? ' y ' : '') : '') + (r || !m ? r + (r === 1 ? ' segundo' : ' segundos') : '');
+  }
+  function ghostResult(diff, spoken){ // diff > 0 = le ganaste
+    if(spoken) return diff > 0 ? '¡Le ganaste a tu fantasma por ' + ghostSecs(diff, true) + '!' : diff < 0 ? 'Tu fantasma ganó por ' + ghostSecs(diff, true) + '.' : 'Empataste con tu fantasma.';
+    return diff > 0 ? 'Le ganaste por ' + ghostSecs(diff) : diff < 0 ? 'Tu fantasma ganó por ' + ghostSecs(diff) : 'Empate con tu fantasma';
+  }
+  function ghostTick(sec){
+    const box = document.getElementById('ghostInd'), g = ghost;
+    if(!g || !running){ box.style.display = 'none'; return; }
+    box.style.display = '';
+    const st = document.getElementById('ghostState'), now = document.getElementById('ghostNow'), from = ' · fantasma del ' + ghostDay(g.date);
+    if(!g.done && !paused && totalDist >= g.dist){ // llegaste a su distancia: resultado (se dice siempre)
+      g.done = {msec: Math.round(sec), diff: Math.round(g.sec - sec)};
+      say(ghostResult(g.done.diff, true)); g.lastSay = sec; saveCurrentRun(true);
+    }
+    if(g.done){
+      box.className = g.done.diff >= 0 ? 'ahead' : 'behind';
+      st.textContent = ghostResult(g.done.diff); now.textContent = fmtD(g.dist) + ' en ' + fmtTime(g.done.msec) + ' (él: ' + fmtTime(g.sec) + ')' + from;
+      return;
+    }
+    const diff = (totalDist - ghostDistAt(g, sec)) * 1000; // metros: + adelante, - atrás
+    box.className = paused ? 'wait' : diff >= 0 ? 'ahead' : 'behind';
+    st.textContent = paused ? 'En pausa' : Math.abs(diff) < 5 ? 'A la par de tu fantasma' : 'Vas ' + ghostM(Math.abs(diff)) + (diff > 0 ? ' adelante' : ' atrás');
+    now.textContent = (sec >= g.sec ? 'Ya llegó: te faltan ' + ghostM((g.dist - totalDist) * 1000) : 'Él lleva ' + fmtD(ghostDistAt(g, sec))) + from;
+    if(paused) return;
+    const sign = diff >= 5 ? 1 : diff <= -5 ? -1 : 0;
+    let msg = null, isStep = false;
+    if(sign && g.sign && sign !== g.sign) g.pass = sign; // lo pasaste o te pasó: se dice apenas se pueda (si sigue así)
+    if(sign) g.sign = sign;
+    if(g.pass && g.pass !== g.sign) g.pass = 0;
+    if(g.pass) msg = g.pass > 0 ? '¡Pasaste a tu fantasma!' : 'Tu fantasma te pasó.';
+    if(!msg && totalDist >= g.step){
+      isStep = true;
+      msg = Math.abs(diff) < 5 ? 'Vas a la par de tu fantasma.' : 'Vas ' + ghostM(Math.abs(diff), true) + (diff > 0 ? ' adelante' : ' atrás') + ' de tu fantasma.';
+    }
+    if(msg && sec - g.lastSay >= 60 && sec - zoneLastSay >= 5){
+      say(msg); g.lastSay = sec; g.pass = 0;
+      if(isStep) g.step = (Math.floor(totalDist / ghostStep()) + 1) * ghostStep();
+    }
+  }
+  // antes de salir: el elegido y la lista (solo del mismo tipo; marca la mejor de cada distancia)
+  function ghostKeepType(){ if(ghostNext && ghostType(ghostNext) !== selectedGpsType()) ghostNext = null; renderGhostPre(); }
+  function renderGhostPre(){
+    const b = document.getElementById('ghostPre'), g = ghostNext;
+    b.style.display = g && !running ? '' : 'none';
+    if(g) b.querySelector('span').innerHTML = '<b>Fantasma: ' + esc(typeName(ghostType(g))) + ' del ' + esc(ghostDay(g.date)) + '</b><small>' +
+      esc(fmtD(g.dist) + ' · ' + fmtTime(g.seconds) + ' · ' + paceTxt(g.seconds, g.dist) + ' ' + paceU()) + '</small>';
+    document.getElementById('btnGhostPick').textContent = g ? 'Cambiar fantasma' : 'Correr contra mi fantasma';
+    if(!g) document.getElementById('ghostList').style.display = 'none';
+  }
+  function ghostBests(list){ // fecha → "Mejor 5 km": la de mejor ritmo en cada distancia (como en Récords)
+    const out = {};
+    REC_CATS.forEach((k, i)=>{
+      const next = REC_CATS[i+1] || Infinity; let best = null;
+      list.forEach(h=>{ if(h.dist >= k * REC_TOL && h.dist < next * REC_TOL && (!best || h.seconds / h.dist < best.seconds / best.dist)) best = h; });
+      if(best) out[best.date] = 'Mejor ' + k + ' km';
+    });
+    return out;
+  }
+  function renderGhostList(){
+    const type = selectedGpsType(), all = history.filter(h=>ghostType(h) === type && ghostOk(h));
+    const bests = ghostBests(all);
+    const list = all.slice().sort((a, b)=>a.date < b.date ? 1 : -1).filter((h, i)=>i < 30 || bests[h.date]); // 30 recientes + las mejores
+    document.getElementById('ghostList').innerHTML = list.length ? '<div class="hint">Elige contra cuál ' + (type === 'bici' ? 'pedaleas' : type === 'caminar' ? 'caminas' : 'corres') + ':</div>' +
+      list.map(h=>`<button class="ghostRow" data-ghost="${encodeURIComponent(h.date)}"><b>${esc(ghostDay(h.date))} ${new Date(h.date).getFullYear()}${bests[h.date] ? `<span class="tag">${bests[h.date]}</span>` : ''}</b>
+        <span>${esc(fmtD(h.dist) + ' · ' + fmtTime(h.seconds) + ' · ' + paceTxt(h.seconds, h.dist) + ' ' + paceU())}</span></button>`).join('')
+      : '<div class="hint">Todavía no tienes actividades de ' + esc(typeName(type).toLowerCase()) + ' con GPS para usar como fantasma.</div>';
+  }
+  function ghostChoose(h){
+    if(running){ showTab('run'); return; }
+    ghostNext = h; ivlNext = null; renderIvlPre(); // fantasma e intervalos no van juntos
+    document.querySelectorAll('#gpsTypeRow .chip').forEach(c=>c.classList.toggle('on', c.dataset.gtype === ghostType(h)));
+    showTab('run'); renderGhostPre();
+  }
+  document.getElementById('btnGhostPick').addEventListener('click', ()=>{
+    const l = document.getElementById('ghostList'), open = l.style.display === 'none';
+    if(open) renderGhostList();
+    l.style.display = open ? '' : 'none';
+  });
+  document.getElementById('ghostList').addEventListener('click', ev=>{
+    const b = ev.target.closest('[data-ghost]'); if(!b) return;
+    const h = history.find(x=>x.date === decodeURIComponent(b.dataset.ghost)); if(!h) return;
+    ghostChoose(h); document.getElementById('ghostList').style.display = 'none';
+  });
+  document.getElementById('btnGhostPreDel').addEventListener('click', ()=>{ ghostNext = null; renderGhostPre(); });
 
   // ---------- RACHA Y REGISTRO DE ACTIVIDADES ----------
   // fecha local AAAA-MM-DD de un Date
@@ -2980,7 +3128,7 @@
     `<button class="chip${i === 0 ? ' on' : ''}" data-act="${a.k}">${ico(a.i)}${a.n}</button>`).join('');
   actChips.addEventListener('click', ev=>pickOne(actChips, ev));
   actInt.addEventListener('click', ev=>pickOne(actInt, ev));
-  gpsTypeRow.addEventListener('click', ev=>pickOne(gpsTypeRow, ev));
+  gpsTypeRow.addEventListener('click', ev=>{ if(!ev.target.closest('.chip')) return; pickOne(gpsTypeRow, ev); ghostKeepType(); });
   document.getElementById('actDate').value = todayStr();
   { const n = new Date(); document.getElementById('actTime').value = pad(n.getHours()) + ':' + pad(n.getMinutes()); }
 

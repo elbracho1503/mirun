@@ -891,3 +891,20 @@
   #zoneInd.in{border-color:var(--good);} #zoneInd.in b{color:#7be3b8;}
   #zoneInd.fast{border-color:#ff8a3d;} #zoneInd.fast b{color:#ffb27a;}
   #zoneInd.slow{border-color:var(--signal);} #zoneInd.slow b{color:#8ec2ff;}
+
+  /* ==== CORREDOR FANTASMA ==== */
+  #ghostPre{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:12px 14px;border-radius:14px;
+    background:var(--track);border:1px solid var(--lane-line);text-align:left;margin-top:10px;}
+  #ghostPre b{display:block;font-size:15px;} #ghostPre small{display:block;font-size:13px;color:var(--sub);margin-top:2px;}
+  #ghostPre .linkBtn{color:var(--text);padding:8px;}
+  #btnGhostPick{width:100%;margin-top:10px;}
+  #ghostList{width:100%;text-align:left;margin-top:8px;display:flex;flex-direction:column;gap:8px;}
+  .ghostRow{display:flex;flex-direction:column;gap:2px;width:100%;padding:12px 14px;border-radius:14px;background:var(--track);
+    border:1px solid var(--lane-line);color:var(--text);text-align:left;font:inherit;cursor:pointer;}
+  .ghostRow b{font-size:15px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;} .ghostRow span{font-size:13px;color:var(--sub);}
+  .ghostRow .tag{font-size:12px;color:#ffd77a;border-color:#ffd77a;}
+  #ghostInd{margin-top:12px;padding:12px 14px;border-radius:16px;background:var(--track);border:2px solid var(--lane-line);display:flex;flex-direction:column;gap:2px;text-align:center;}
+  #ghostInd b{font-size:20px;} #ghostInd span{font-size:14px;color:var(--sub);}
+  #ghostInd.ahead{border-color:var(--good);} #ghostInd.ahead b{color:#7be3b8;}
+  #ghostInd.behind{border-color:#ff8a3d;} #ghostInd.behind b{color:#ffb27a;}
+  .ghostRunBtn{display:block;margin:8px 0 0 auto;color:var(--signal);padding:6px 2px;}

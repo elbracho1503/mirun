@@ -134,6 +134,9 @@
     <!-- zona de ritmo durante la carrera: dentro / muy rápido / muy lento (zoneTick en js/app.js) -->
     <div id="zoneInd" style="display:none;"><b id="zoneState"></b><span id="zoneNow"></span></div>
 
+    <!-- corredor fantasma durante la carrera: adelante / atrás (ghostTick en js/app.js) -->
+    <div id="ghostInd" style="display:none;"><b id="ghostState"></b><span id="ghostNow"></span></div>
+
     <!-- pausa automática: aviso mientras está quieta (ver PAUSA AUTOMÁTICA en js/app.js) -->
     <div id="autoPauseBox" role="status" style="display:none;">
       <b>Pausa automática</b>
@@ -171,6 +174,10 @@
       <div class="phrase" id="runPhrase"></div>
       <!-- entreno por intervalos elegido para esta salida (renderIvlPre en js/app.js) -->
       <div id="ivlPre" style="display:none;"><span></span><button class="linkBtn" id="btnIvlPreDel">Quitar</button></div>
+      <!-- corredor fantasma: el elegido y la lista para elegir (CORREDOR FANTASMA en js/app.js) -->
+      <div id="ghostPre" style="display:none;"><span></span><button class="linkBtn" id="btnGhostPreDel">Quitar</button></div>
+      <button class="btn btn-ghost" id="btnGhostPick">Correr contra mi fantasma</button>
+      <div id="ghostList" style="display:none;"></div>
       <!-- zona de ritmo (opcional): se guarda en las metas al cambiar (ZONA DE RITMO en js/app.js) -->
       <div class="zoneRow" id="zoneRun">
         <label>Zona de ritmo (<span class="uP">min/km</span>, opcional)</label>
