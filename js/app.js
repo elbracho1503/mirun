@@ -1171,6 +1171,7 @@
           ${stepsOf(h) ? `<div class="histSteps">${stepsTxt(h)}</div>` : ''}
           ${ivlDetail(h.intervals)}
           ${h.ghost ? `<div class="histGhost">${esc(ghostSummary(h.ghost))}</div>` : ''}
+          ${h.challenge ? `<div class="histGhost">${esc(ghostSummary(h.challenge))}</div>` : ''}
           ${hasRoute ? `<div class="mini-route" data-map="${encodeURIComponent(h.date)}"><canvas id="hist-route-${ri}" data-ri="${ri}"></canvas>
             <button class="mapBigBtn" aria-label="Ver mapa a pantalla completa">Ver mapa</button></div>` : ''}
           ${ghostOk(h) ? `<div class="histGhostBtns">${chalOk(h) ? `<button class="linkBtn ghostRunBtn" data-chal="${encodeURIComponent(h.date)}">Retar a un amigo</button>` : ''}<button class="linkBtn ghostRunBtn" data-ghost-run="${encodeURIComponent(h.date)}">Correr contra esta</button></div>` : ''}
@@ -2425,7 +2426,8 @@
     let runSaved = true;
     const ivlInfo = ivl ? ivlFinish(sec) : null; // detalle de cada bloque del entreno por intervalos
     // corredor fantasma: {date (de la actividad fantasma), dist (km), gsec (su tiempo), msec (el tuyo a esa distancia; sin campo = no llegaste)}
-    const ghostInfo = ghost ? Object.assign({date: ghost.date, dist: Math.round(ghost.dist * 1000) / 1000, gsec: Math.round(ghost.sec)},
+    // desafío por código: {name (quien retó), dist, gsec, msec?} en el campo challenge
+    const ghostInfo = ghost ? Object.assign(ghost.chal ? {name: ghost.chal} : {date: ghost.date}, {dist: Math.round(ghost.dist * 1000) / 1000, gsec: Math.round(ghost.sec)},
       ghost.done ? {msec: ghost.done.msec} : {}) : null;
     if(totalDist > 0.01){
       history.push({
@@ -2439,7 +2441,7 @@
         type: runType,
         ...autoInfo, // pausa automática (solo si hubo)
         ...(ivlInfo && ivlInfo.blocks.length ? {intervals: ivlInfo} : {}), // intervalos: {name, kind, blocks:[{k, s, d, r}]}
-        ...(ghostInfo ? {ghost: ghostInfo} : {}) // resultado contra el corredor fantasma
+        ...(ghostInfo ? (ghostInfo.name ? {challenge: ghostInfo} : {ghost: ghostInfo}) : {}) // resultado contra el fantasma o el desafío
       });
       sumRunDate = history[history.length - 1].date;
       runSaved = saveRunToHistory(history[history.length - 1]);
@@ -2886,11 +2888,11 @@
     return diff > 0 ? 'Le ganaste por ' + ghostSecs(diff) : diff < 0 ? Who + ' ganó por ' + ghostSecs(diff) : 'Empate con ' + who;
   }
   // resultado guardado en la actividad (campo ghost), para el resumen y el Historial
-  function ghostSummary(gi){
-    const t = 'Contra tu fantasma del ' + ghostDay(gi.date) + ' (' + fmtD(gi.dist) + '): ';
+  function ghostSummary(gi){ // gi.name = desafío por código (campo challenge); si no, fantasma (campo ghost)
+    const t = (gi.name ? 'Desafío de ' + gi.name : 'Contra tu fantasma del ' + ghostDay(gi.date)) + ' (' + fmtD(gi.dist) + '): ';
     if(gi.msec === undefined) return t + 'no llegaste a su distancia';
     const d = gi.gsec - gi.msec;
-    return t + (d > 0 ? 'le ganaste por ' + ghostSecs(d) : d < 0 ? 'tu fantasma ganó por ' + ghostSecs(d) : 'empate') +
+    return t + (d > 0 ? 'le ganaste por ' + ghostSecs(d) : d < 0 ? (gi.name || 'tu fantasma') + ' ganó por ' + ghostSecs(d) : 'empate') +
       ' (' + fmtTime(gi.msec) + ' contra ' + fmtTime(gi.gsec) + ')';
   }
   function ghostTick(sec){
@@ -4081,7 +4083,7 @@
   document.getElementById('btnExport').addEventListener('click', ()=>{
     LS.set('mirun_lastBackup', new Date().toISOString(), 'quiet');
     const data = JSON.stringify({app:'MiRun', version:4, exported:new Date().toISOString(), photo: LS.get('mirun_photo', null),
-                                 profile, goal, history, body, routines, weekplan: weekPlan(), intervals: ivlPlans});
+                                 profile, goal, history, body, routines, weekplan: weekPlan(), intervals: ivlPlans, challenges: chalList});
     const blob = new Blob([data], {type:'application/json'});
     const a = document.createElement('a');
     const d = new Date();
@@ -4130,6 +4132,11 @@
                 Number(h.ghost.gsec) > 0 && Number(h.ghost.gsec) < 864000 ? {ghost: Object.assign({date: h.ghost.date.slice(0, 40),
                 dist: Math.round(Number(h.ghost.dist) * 1000) / 1000, gsec: Math.round(Number(h.ghost.gsec))},
                 Number(h.ghost.msec) > 0 && Number(h.ghost.msec) < 864000 ? {msec: Math.round(Number(h.ghost.msec))} : {})} : {}),
+            // resultado de un desafío por código: nombre (solo letras, hasta 15) y números válidos
+            ...(h.challenge && typeof h.challenge === 'object' && typeof h.challenge.name === 'string' && h.challenge.name && chalName(h.challenge.name) === h.challenge.name &&
+                Number(h.challenge.dist) >= 0.1 && Number(h.challenge.dist) <= 100 && Number(h.challenge.gsec) >= 60 && Number(h.challenge.gsec) <= 43200 ? {challenge: Object.assign({
+                name: h.challenge.name, dist: Math.round(Number(h.challenge.dist) * 1000) / 1000, gsec: Math.round(Number(h.challenge.gsec))},
+                Number(h.challenge.msec) > 0 && Number(h.challenge.msec) < 864000 ? {msec: Math.round(Number(h.challenge.msec))} : {})} : {}),
             // campos de v5 (actividades): solo valores conocidos
             ...(ACTIVITIES.some(a=>a.k === h.type) ? {type: h.type} : {}),
             ...(INTENSITY.includes(h.intensity) ? {intensity: h.intensity} : {}),
@@ -4189,6 +4196,11 @@
         if(Array.isArray(data.intervals)){
           cleanIvlPlans(data.intervals).forEach(p=>{ if(ivlPlans.length < 30 && !ivlPlans.some(x=>x.id === p.id)){ ivlPlans.push(p); nuevosIvl++; } });
           if(nuevosIvl) saveIvlPlans();
+        }
+        // desafíos recibidos (copias nuevas): cada código se valida de nuevo; los de este teléfono quedan primero; máx. 10
+        if(Array.isArray(data.challenges)){
+          const merged = cleanChalList(chalList.concat(data.challenges.slice(0, 50)));
+          if(merged.length !== chalList.length){ chalList = merged; LS.set('mirun_challenges', chalList); }
         }
         // semana (copias nuevas): solo días 0 a 6 con rutinas que existen; completa días vacíos, no pisa
         if(data.weekplan && typeof data.weekplan === 'object' && !Array.isArray(data.weekplan)){
