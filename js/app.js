@@ -750,9 +750,10 @@
   });
 
   document.getElementById('btnSaveGoal').addEventListener('click', ()=>{
-    const zr = readZone('zoneGoal'); // zona de ritmo: si está mal escrita, no se guarda nada y se avisa
-    if(zr.error){ const m = document.getElementById('zoneGoalMsg'); m.textContent = zr.error; m.style.color = 'var(--amber)'; return; }
-    if(zr.zone) goal.zone = zr.zone; else delete goal.zone;
+    // zona de ritmo: si está mal escrita, se conserva la zona anterior, se guardan las demás metas y solo se avisa de la zona
+    const zr = readZone('zoneGoal'), zm = document.getElementById('zoneGoalMsg');
+    if(zr.error){ zm.textContent = zr.error + ' Las demás metas sí se guardaron; la zona de ritmo quedó como estaba.'; zm.style.color = 'var(--amber)'; }
+    else { zm.textContent = ''; if(zr.zone) goal.zone = zr.zone; else delete goal.zone; }
     const dm = parseInt(document.getElementById('goalDailyMin').value);
     const wm = parseInt(document.getElementById('goalWeekMin').value);
     // ritmo objetivo escrito en min/km o min/mi -> segundos por km
@@ -783,6 +784,7 @@
     loadStreakForm();
     refreshGoalLabels();
     showSaved();
+    if(zr.error){ zm.scrollIntoView({block: 'center'}); return; } // se queda en Metas para que se vea el aviso de la zona
     showTab('home');
   });
 
@@ -2047,6 +2049,7 @@
     const sec = currentElapsedSec();
     document.getElementById('distVal').textContent = toD(totalDist).toFixed(2); // km o mi
     document.getElementById('timeVal').textContent = fmtTime(sec);
+    lockStats(sec); // pantalla bloqueada: los mismos números, grandes
     const paceMinPerKm = totalDist > 0.02 ? sec/60/totalDist : 0;
     if(paceMinPerKm > 0 && isFinite(paceMinPerKm)){
       const shownPace = toPace(paceMinPerKm); // min/km o min/mi (la alerta de ritmo sigue en min/km)
@@ -2224,7 +2227,10 @@
   // sigue encendida y el GPS sigue). Se desbloquea manteniendo presionado el candado 1,5 s.
   const lockOv = document.getElementById('lockOverlay'), lockRing = document.getElementById('lockRing');
   let lockTimer = null;
-  document.getElementById('btnLock').addEventListener('click', ()=>{ lockOv.classList.add('show'); });
+  // tiempo y distancia grandes en la capa (solo para ver); updateDisplay los pone cada segundo
+  function lockStats(sec){ document.getElementById('lockTime').textContent = fmtTime(sec);
+    document.getElementById('lockDist').textContent = toD(totalDist).toFixed(2); document.getElementById('lockDistU').textContent = 'Distancia (' + dU() + ')'; }
+  document.getElementById('btnLock').addEventListener('click', ()=>{ lockStats(currentElapsedSec()); lockOv.classList.add('show'); });
   lockRing.addEventListener('pointerdown', (ev)=>{
     ev.preventDefault();
     lockRing.classList.add('holding');
