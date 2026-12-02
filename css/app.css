@@ -600,6 +600,10 @@
   .lockRing .padlock{position:absolute;left:34px;top:32px;width:36px;height:36px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;}
   .lockTitle{font-weight:800;font-size:24px;line-height:1.2;}
   .lockHint{font-size:15px;line-height:1.4;color:var(--sub);}
+  /* tiempo y distancia de la carrera, grandes y solo para ver (sin botones) */
+  .lockStats{display:flex;flex-direction:column;gap:14px;margin-top:10px;pointer-events:none;}
+  .lockStats b{display:block;font-family:'Inter',sans-serif;font-size:clamp(44px,14vw,64px);font-weight:800;line-height:1;color:#fff;font-variant-numeric:tabular-nums;}
+  .lockStats small{display:block;font-size:13px;color:var(--sub);margin-top:4px;font-weight:600;}
 
   /* ==== SILUETA DEL CUERPO con medidas (img/siluetas/, BODY_POS en js/app.js) ==== */
   .bodyFig{position:relative;width:100%;max-width:340px;height:340px;margin:4px auto 0;}
