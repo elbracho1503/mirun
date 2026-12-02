@@ -192,13 +192,14 @@
       <div id="ghostPre" style="display:none;"><span></span><button class="linkBtn" id="btnGhostPreDel">Quitar</button></div>
       <button class="btn btn-ghost" id="btnGhostPick">Correr contra mi fantasma</button>
       <div id="ghostList" style="display:none;"></div>
-      <!-- zona de ritmo (opcional): se guarda en las metas al cambiar (ZONA DE RITMO en js/app.js) -->
-      <div class="zoneRow" id="zoneRun">
-        <label>Zona de ritmo (<span class="uP">min/km</span>, opcional)</label>
+      <!-- zona de ritmo (opcional): plegada; se abre al tocarla y se guarda en las metas al cambiar (ZONA DE RITMO en js/app.js) -->
+      <details class="zoneRow" id="zoneRun">
+        <summary id="zoneRunSum">+ Zona de ritmo (opcional)</summary>
+        <div class="hint">Entre qué ritmos quieres ir (<span class="uP">min/km</span>). Si sales de ese rango, la voz te avisa. Vacío = sin avisos.</div>
         <div class="zoneIn"><input type="text" inputmode="decimal" id="zoneRunA" maxlength="5" placeholder="ej. 5:30" aria-label="Ritmo más rápido de la zona">
         <span>a</span><input type="text" inputmode="decimal" id="zoneRunB" maxlength="5" placeholder="ej. 6:15" aria-label="Ritmo más lento de la zona"></div>
         <div class="hint" id="zoneRunMsg"></div>
-      </div>
+      </details>
     </div>
     <div class="btnRow" id="startRow">
       <button class="btn btn-start" id="btnStart">Empezar</button>
@@ -757,14 +758,18 @@
   </div>
 </div>
 
-<div id="lockOverlay">
+<div id="lockOverlay" role="dialog" aria-modal="true" aria-label="Pantalla bloqueada">
   <div class="lockBox">
     <div class="lockRing" id="lockRing">
-      <svg class="ring" viewBox="0 0 80 80"><circle cx="40" cy="40" r="36"/></svg>
-      <svg class="padlock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+      <svg class="lockArc" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="36"/></svg>
+      <svg class="padlock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
     </div>
     <div class="lockTitle">Pantalla bloqueada</div>
     <div class="lockHint">Mantén presionado el candado para desbloquear</div>
+    <div class="lockStats" aria-live="off"><!-- solo para ver: se actualiza cada segundo (updateDisplay) -->
+      <div><b id="lockTime">00:00</b><small>Tiempo</small></div>
+      <div><b id="lockDist">0.00</b><small id="lockDistU">Distancia (km)</small></div>
+    </div>
   </div>
 </div>
 
